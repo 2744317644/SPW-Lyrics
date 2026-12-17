@@ -1,6 +1,5 @@
 package dev.gaboron.spwlyrics.provider
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
@@ -78,7 +77,6 @@ class ProviderHttpClient(
         followRedirects: Boolean = true,
     ): String {
         if (Thread.currentThread().isInterrupted) throw InterruptedException("Provider request cancelled")
-        val started = System.nanoTime()
         val connection = URI.create(url).toURL().openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
@@ -97,7 +95,6 @@ class ProviderHttpClient(
             }
 
             val status = connection.responseCode
-            PluginLog.debug { "HTTP $method 状态=$status 响应头耗时=${(System.nanoTime() - started) / 1_000_000}ms" }
             check(status in 200..299) { "HTTP $status" }
             val rawStream = connection.inputStream
             val stream = if (connection.contentEncoding.equals("gzip", ignoreCase = true)) {
@@ -106,9 +103,6 @@ class ProviderHttpClient(
                 rawStream
             }
             return stream.bufferedReader(responseCharset(connection.contentType)).use { it.readText() }
-        } catch (failure: Exception) {
-            PluginLog.taskFailure("HTTP $method 请求失败", failure)
-            throw failure
         } finally {
             connection.errorStream?.close()
             connection.disconnect()

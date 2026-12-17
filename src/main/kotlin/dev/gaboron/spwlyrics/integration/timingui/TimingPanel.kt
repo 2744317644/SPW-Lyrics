@@ -12,10 +12,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.dp
 import com.moriafly.salt.ui.*
 import dev.gaboron.spwlyrics.application.TimingPlaybackIndex
-import dev.gaboron.spwlyrics.domain.TimingCommand
 import dev.gaboron.spwlyrics.integration.workspace.*
-import dev.gaboron.spwlyrics.integration.generationui.GenerationFeedback
-import dev.gaboron.spwlyrics.integration.generationui.GenerationPhase
 import kotlinx.coroutines.isActive
 
 private enum class TimingToolView { LYRICS, SETTINGS, CALIBRATION }
@@ -30,12 +27,7 @@ internal fun TimingPanel(controller: LyricsTimingController, controlsModifier: M
     var tool by remember { mutableStateOf(TimingToolView.LYRICS) }
     var spectrum by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(false) }
-    TimingKeyDispatch(keyboardActive && tool == TimingToolView.LYRICS, keyboard::clear, keyboard::event)
     val list = rememberLazyListState()
-    LaunchedEffect(controller, controller.generation?.background?.drafts, controller.generation?.state?.busy,
-        controller.canStartTiming, controller.audioPath, tool) {
-        if (tool == TimingToolView.LYRICS) controller.applyPendingDraft()
-    }
     LaunchedEffect(controller.selectionRevision) { follow = false }
     // Wait until pointer/button focus and navigation composition settle before enabling shortcuts.
     LaunchedEffect(tool, focusRequest) {
@@ -49,23 +41,15 @@ internal fun TimingPanel(controller: LyricsTimingController, controlsModifier: M
         Column(Modifier.fillMaxSize().onPreviewKeyEvent {
             if (it.type == KeyEventType.KeyDown && it.key == Key.Escape && tool != TimingToolView.LYRICS) {
                 controller.calibration.stop(); tool = TimingToolView.LYRICS; true
-            } else false
+            } else if (keyboardActive && tool == TimingToolView.LYRICS) keyboard.event(it) else false
         }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AnimatedVisibility(tool == TimingToolView.LYRICS, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 RoundedColumn(modifier = controlsModifier, paddingValues = PaddingValues(0.dp)) {
-                    TimingTransport(controller) { focusRequest++ }
+                    TimingTransport(controller)
                     ItemDivider()
                     TimingCaptureControls(controller, keyboardActive, { focusRequest++ },
                         { tool = TimingToolView.SETTINGS },
                         follow, { follow = !follow }, spectrum, { spectrum = !spectrum })
-                }
-            }
-            controller.generation?.let { generation ->
-                if (tool == TimingToolView.LYRICS && generation.state.single &&
-                    (generation.state.busy || generation.state.editorPath == controller.audioPath?.toString())) {
-                    GenerationFeedback(generation)
-                } else if (generation.state.paused || generation.state.phase == GenerationPhase.GENERATING) {
-                    LyricsStatus("批量打轴队列正在使用引擎，请在批量管理中查看。")
                 }
             }
             LyricsPageTransition(tool, { it.ordinal }, Modifier.weight(1f).fillMaxWidth()) { page ->
@@ -84,9 +68,8 @@ internal fun TimingPanel(controller: LyricsTimingController, controlsModifier: M
                 }
             }
             AnimatedVisibility(tool == TimingToolView.LYRICS, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                LyricsStatus(if (state.error || !state.available) state.message else
-                    listOf(TimingCommand.START, TimingCommand.CONNECT, TimingCommand.END, TimingCommand.PLAY_PAUSE)
-                        .joinToString("　") { "${controller.controls.shortcut(it).label} ${it.label}" }, state.error)
+                LyricsStatus(if (state.error) state.message else if (!state.available) state.message
+                    else "F 词首　G 连续轴　H 词尾　|　空格播放 / 暂停　|　其余操作与快捷键见打轴设置", state.error)
             }
         }
     }

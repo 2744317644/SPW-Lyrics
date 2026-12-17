@@ -50,8 +50,7 @@ internal fun LyricsWorkspaceContent(session: LyricsWorkspaceSession, close: () -
 private fun MetadataTutorialPage(session: LyricsWorkspaceSession) {
     val state = session.metadata.state
     TutorialHost(session.metadataTutorial,
-        available = session.page == LyricsToolPage.METADATA && !session.timingFocused &&
-            !state.busy && !state.dirty && !state.error && state.onlineImport == null && state.pendingWrite == null && state.pendingDiscard == null,
+        available = session.page == LyricsToolPage.METADATA && !state.busy && state.onlineImport == null && state.pendingWrite == null && state.pendingDiscard == null,
         createDemo = ::MetadataTutorialDemo) { step, demo ->
         key(demo) {
             LyricsViewport(Modifier.fillMaxSize()) {
@@ -83,10 +82,7 @@ private fun BatchTutorialPage(session: LyricsWorkspaceSession) {
         val controller = remember(demo, step?.scene) { demo?.controller(step?.scene ?: BatchTutorialScene.READY) }
         key(demo) {
             LyricsViewport(Modifier.fillMaxSize()) {
-                BatchProcessingContent(controller ?: session.batch, demo?.metadata?.editor ?: session.batchMetadata, step,
-                    generation = session.generation.takeIf { demo == null },
-                    canEdit = !session.metadata.state.busy && session.metadata.state.onlineImport == null,
-                    editGenerated = session::editGeneratedLyrics)
+                BatchProcessingContent(controller ?: session.batch, demo?.metadata?.editor ?: session.batchMetadata, step)
             }
         }
     }

@@ -5,7 +5,6 @@ internal enum class LyricVocalPart { MAIN, DUET }
 internal data class EditableLyricWord(
     val path: List<Int>, val start: String, val end: String, val text: String,
     val hasMarkup: Boolean = false,
-    val textRange: IntRange? = null,
 )
 
 internal data class EditableLyricLine(
@@ -14,7 +13,6 @@ internal data class EditableLyricLine(
     val translation: String, val romanization: String,
     val words: List<EditableLyricWord>,
     val vocalPart: LyricVocalPart? = null,
-    val language: String? = null,
 )
 
 /** Keeps the original XML so focused edits retain ruby, extensions and metadata. */

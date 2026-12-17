@@ -1,6 +1,5 @@
 package dev.gaboron.spwlyrics.integration.metadataui
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -72,20 +71,6 @@ internal class MetadataEditorController(
     }
 
     fun openPath(path: Path) = requestDiscard { run({ store.read(path) }, ::loaded) }
-
-    /** Open a generated TTML as an ordinary, unsaved timing draft. Never import unrelated metadata. */
-    fun importGenerated(path: Path, ttml: String, opening: () -> Unit, ready: () -> Unit) {
-        if (!lyricsWritingEnabled || state.onlineImport != null) return
-        requestDiscard {
-            opening()
-            run({ store.read(path) }, { snapshot ->
-                loaded(snapshot, MetadataLyricsFormat.TTML)
-                lyrics(ttml)
-                state = state.copy(status = "歌词已导入打轴草稿，校对后可写入歌曲文件。")
-                ready()
-            })
-        }
-    }
 
     fun clear() {
         if (closed || state.busy) return
@@ -390,16 +375,12 @@ internal class MetadataEditorController(
     }
 
     fun openSearch() {
-        if (!closed && !state.busy) editingTrack()?.let(operations::openSearch)
-    }
-
-    fun editingTrack(): TrackQuery? {
-        val loaded = state.loaded ?: return null
-        return TrackQuery(
+        val loaded = state.loaded ?: return
+        if (!closed && !state.busy) operations.openSearch(TrackQuery(
             title = state.draft[AudioMetadataField.TITLE].ifBlank { loaded.path.fileName.toString().substringBeforeLast('.') },
             artists = state.draft[AudioMetadataField.ARTIST].lineSequence().filter(String::isNotBlank).toList(),
             album = state.draft[AudioMetadataField.ALBUM], path = loaded.path.toString(),
-        )
+        ))
     }
 
     fun importLyrics() {
@@ -486,7 +467,6 @@ internal class MetadataEditorController(
         state = state.copy(validating = true, previewError = null)
         previewTask = parser.schedule({
             val result = runCatching { MetadataLyricsImport.preview(text) }
-                .onFailure { PluginLog.taskFailure("解析歌词预览失败", it) }
             val structured = runCatching { result.getOrNull()?.let(TtmlEditCodec::open) }
             EventQueue.invokeLater {
                 if (!closed && generation == previewGeneration) state = state.copy(
@@ -506,8 +486,6 @@ internal class MetadataEditorController(
         state = state.copy(busy = true, error = false, status = "正在处理歌曲文件…")
         worker.execute {
             val result = runCatching(task)
-                .onFailure { PluginLog.taskFailure("元数据文件操作失败", it) }
-                .onSuccess { PluginLog.detail { "元数据文件操作完成" } }
             EventQueue.invokeLater {
                 if (!closed) {
                     state = state.copy(busy = false)

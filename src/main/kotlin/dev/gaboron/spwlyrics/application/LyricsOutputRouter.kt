@@ -1,6 +1,5 @@
 package dev.gaboron.spwlyrics.application
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import dev.gaboron.spwlyrics.codec.SpwLyricsEncoder
 import dev.gaboron.spwlyrics.domain.LyricsDocument
 import dev.gaboron.spwlyrics.domain.TrackQuery
@@ -43,7 +42,7 @@ class LyricsOutputRouter(
     private var revision = 0L
     private var processedRevision = -1L
     private var receiverState: Any? = null
-    private var hostSpl: String? = null
+    private var fallback: String? = null
     private var closed = false
 
     init {
@@ -56,20 +55,20 @@ class LyricsOutputRouter(
 
     fun render(query: TrackQuery, document: LyricsDocument, delayMs: Int, encoded: String? = null): String? {
         val expected = Selection(query, document, delayMs)
-        offer(query, document, delayMs)
+        offer(query, document, delayMs, encoded)
         synchronized(lock) {
             if (closed || selection != expected) return null
-            hostSpl?.let { return it }
+            fallback?.let { return it }
         }
-        val result = SpwLyricsEncoder.playbackSpl(document, delayMs, query.durationMs, encoded)
+        val result = SpwLyricsEncoder.encode(document, delayMs)
         return synchronized(lock) {
             if (closed || selection != expected) null
-            else result.also { hostSpl = it }
+            else result.also { fallback = it }
         }
     }
 
     /** A newly fetched result can negotiate native output before the host requests its lyrics. */
-    fun offer(query: TrackQuery, document: LyricsDocument, delayMs: Int) {
+    fun offer(query: TrackQuery, document: LyricsDocument, delayMs: Int, encoded: String? = null) {
         val expected = Selection(query, document, delayMs)
         synchronized(lock) {
             if (closed) return
@@ -78,7 +77,7 @@ class LyricsOutputRouter(
                 revision++
                 val empty = document.isInstrumental || document.lines.isEmpty()
                 delivery = if (empty || document.rawTtml == null) Delivery.FALLBACK else Delivery.PENDING
-                hostSpl = if (empty) "" else null
+                fallback = if (empty) "" else if (delayMs == 0) encoded else null
                 worker.execute(::reconcileSafely)
             }
         }
@@ -96,7 +95,7 @@ class LyricsOutputRouter(
             val expected = Selection(query, null, 0)
             if (selection == expected) return
             selection = expected
-            hostSpl = null
+            fallback = null
             delivery = Delivery.FALLBACK
             revision++
             worker.execute(::reconcileSafely)
@@ -108,7 +107,7 @@ class LyricsOutputRouter(
         synchronized(lock) {
             if (closed) return
             selection = null
-            hostSpl = null
+            fallback = null
             revision++
             worker.execute { clearOutputs(query) }
         }
@@ -136,11 +135,10 @@ class LyricsOutputRouter(
             if (processedRevision == expectedRevision && receiverState == state) return
         }
         val raw = selected.document?.takeUnless { it.isInstrumental || it.lines.isEmpty() }?.rawTtml
-        val accepted = runCatching { receiver.selectDocument(selected.query, selected.document, selected.delayMs) }
-            .onFailure { PluginLog.taskFailure("同步播放来源歌词失败", it) }.getOrNull()
+        val accepted = runCatching { receiver.selectDocument(selected.query, selected.document, selected.delayMs) }.getOrNull()
             ?: (state != null && runCatching {
-                receiver.select(selected.query, raw, if (raw == null) 0 else selected.delayMs.toLong())
-            }.onFailure { PluginLog.taskFailure("同步 TTML 失败", it) }.getOrDefault(false))
+            receiver.select(selected.query, raw, if (raw == null) 0 else selected.delayMs.toLong())
+        }.getOrDefault(false))
         if (!accepted) runCatching { receiver.clear(selected.query) }
         if (current(selected.query) && synchronized(lock) { !closed && revision == expectedRevision }) {
             runCatching { receiver.updateFooter(selected.query, selected.document) }
@@ -151,7 +149,6 @@ class LyricsOutputRouter(
                 false
             } else {
                 val next = if (accepted && raw != null) Delivery.NATIVE else Delivery.FALLBACK
-                PluginLog.detail { "歌词输出 revision=$expectedRevision 路径=$next 接收=$accepted" }
                 val changed = delivery != next
                 delivery = next
                 processedRevision = expectedRevision

@@ -9,7 +9,6 @@ import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.dp
 import com.moriafly.salt.ui.*
 import com.moriafly.salt.ui.popup.PopupActionMenu
-import dev.gaboron.spwlyrics.domain.TimingCommand
 import dev.gaboron.spwlyrics.domain.TimingMark
 import dev.gaboron.spwlyrics.domain.TimingSplit
 import dev.gaboron.spwlyrics.domain.TimingTextFormat
@@ -23,7 +22,6 @@ internal fun TimingCaptureControls(controller: LyricsTimingController, keyboard:
     openSettings: () -> Unit, follow: Boolean, toggleFollow: () -> Unit,
     spectrum: Boolean, toggleSpectrum: () -> Unit) {
     val state = controller.state
-    val shortcuts = controller.controls
     var expanded by remember { mutableStateOf(false) }
     var splitting by remember { mutableStateOf(false) }
     var formatting by remember { mutableStateOf(false) }
@@ -32,29 +30,24 @@ internal fun TimingCaptureControls(controller: LyricsTimingController, keyboard:
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val capture: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TimingMarkButton("${shortcuts.shortcut(TimingCommand.START).label} 词首", TimingMark.START, controller)
-                    TimingMarkButton("${shortcuts.shortcut(TimingCommand.CONNECT).label} 连续轴", TimingMark.CONNECT, controller)
-                    TimingMarkButton("${shortcuts.shortcut(TimingCommand.END).label} 词尾", TimingMark.END, controller)
+                    TimingMarkButton("F 词首", TimingMark.START, controller)
+                    TimingMarkButton("G 连续轴", TimingMark.CONNECT, controller)
+                    TimingMarkButton("H 词尾", TimingMark.END, controller)
                     Spacer(Modifier.width(8.dp))
                     DesktopButton(if (keyboard) "键盘已启用" else "启用键盘", focus, primary = keyboard)
                     Spacer(Modifier.width(8.dp))
-                    DesktopIconButton("撤销（${shortcuts.shortcut(TimingCommand.UNDO).label}）", DesktopGlyph.Undo, {
+                    DesktopIconButton("撤销（Ctrl+Z）", DesktopGlyph.Undo, {
                         controller.undo()
                         focus()
                     }, enabled = state.canUndo && !state.busy)
-                    DesktopIconButton("重做（${shortcuts.shortcut(TimingCommand.REDO).label}）", DesktopGlyph.Redo, {
+                    DesktopIconButton("重做（Ctrl+Y）", DesktopGlyph.Redo, {
                         controller.undo(redoing = true)
                         focus()
                     }, enabled = state.canRedo && !state.busy)
                 }
             }
             val options: @Composable () -> Unit = {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    controller.generation?.let { generation ->
-                        val enabled = controller.canStartTiming && !generation.state.busy && !generation.state.paused
-                        DesktopButton("自动打轴", controller::autoTime, enabled = enabled, glyph = DesktopGlyph.Waveform)
-                        DesktopButton("手动搜索歌词", controller::searchTimingLyrics, enabled = enabled, glyph = DesktopGlyph.Search)
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box {
                         DesktopButton("分词", { splitting = true }, enabled = canEditText, glyph = DesktopGlyph.Chevron)
                         PopupActionMenu(splitting && canEditText, { splitting = false }) {
@@ -93,7 +86,7 @@ internal fun TimingCaptureControls(controller: LyricsTimingController, keyboard:
                     DesktopButton("打轴设置", openSettings)
                 }
             }
-            dev.gaboron.spwlyrics.integration.workspace.LyricsLayoutTransition(maxWidth >= 1240.dp) { wide ->
+            dev.gaboron.spwlyrics.integration.workspace.LyricsLayoutTransition(maxWidth >= 900.dp) { wide ->
                 if (wide) JustifiedRow(startContent = capture, endContent = options, verticalAlignment = Alignment.CenterVertically)
                 else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     capture()

@@ -87,7 +87,7 @@ internal class BatchProcessingController(
             if (preserveSelection && key in oldKeys) key in state.selectedKeys else snapshot.items[index].selected
         }.toSet()
         state = state.copy(snapshot = snapshot, keys = keys, selectedKeys = selected,
-            message = if (snapshot.items.isEmpty()) "没有可处理的歌曲，请先完成 SPW 音乐库扫描，再重新读取音乐库。"
+            message = if (snapshot.items.isEmpty()) "没有可处理的歌曲，请先导入曲库，再重新读取曲库。"
             else if (snapshot.writingMetadata) "使用可靠匹配的来源写入所选数据；离开页面后继续。停止后，正在保存的歌曲会完成写入。完成后请重新扫描曲库。"
             else "离开页面后任务继续；停止任务会保留已写入的缓存。", error = false)
     }

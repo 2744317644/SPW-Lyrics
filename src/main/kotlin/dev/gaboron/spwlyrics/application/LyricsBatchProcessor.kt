@@ -1,6 +1,5 @@
 package dev.gaboron.spwlyrics.application
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import dev.gaboron.spwlyrics.domain.TrackQuery
 import dev.gaboron.spwlyrics.storage.LyricsCache
 import java.util.concurrent.CompletableFuture
@@ -68,10 +67,8 @@ internal class LyricsBatchProcessor(
         writeMetadata: BatchMetadataOptions? = null,
     ): LyricsBatchSnapshot = synchronized(lock) {
         if (state == LyricsBatchState.RUNNING || state == LyricsBatchState.PAUSED) return snapshotLocked()
-        val options = if (retryFailed) metadataOptions else writeMetadata
-        require(options?.hasSelection != false) { "请先选择要写入的数据。" }
-        require(options == null || !options.lyrics || options.lyricsParts.isNotEmpty()) { "请至少选择一项歌词内容。" }
-        metadataOptions = options
+        if (!retryFailed) metadataOptions = writeMetadata
+        require(metadataOptions?.hasSelection != false) { "请先选择要写入的数据。" }
         if (retryFailed && items.isNotEmpty()) {
             items = items.map { item ->
                 if (item.state == LyricsBatchItemState.FAILED) item.copy(
@@ -94,8 +91,8 @@ internal class LyricsBatchProcessor(
         nextIndex = AtomicInteger()
         remainingWorkers = AtomicInteger(PARALLEL_TRACKS)
         val sharedResolutions = ConcurrentHashMap<String, CompletableFuture<ResolvedLyrics?>>()
-        PluginLog.info("批量处理开始 待处理=${items.count { it.state == LyricsBatchItemState.WAITING }} 写入元数据=${options != null}")
         val expectedGeneration = generation
+        val options = metadataOptions
         repeat(PARALLEL_TRACKS) { workers.execute { process(expectedGeneration, sharedResolutions, options) } }
         snapshotLocked()
     }
@@ -186,26 +183,18 @@ internal class LyricsBatchProcessor(
                         metadataResult = metadata?.getOrNull(),
                     )
                 } else {
-                    val failure = metadata?.exceptionOrNull() ?: cacheFailure ?: outcome.exceptionOrNull()
-                    when {
-                        metadata?.isFailure == true -> PluginLog.warning("批量写入元数据失败 序号=${index + 1}", failure)
-                        cacheFailure != null -> PluginLog.warning("批量写入缓存失败 序号=${index + 1}", failure)
-                        failure != null -> PluginLog.taskFailure("批量匹配异常 序号=${index + 1}", failure)
-                        else -> PluginLog.detail { "批量处理无可靠匹配 序号=${index + 1}" }
-                    }
                     LyricsBatchItem(
                         query,
                         LyricsBatchItemState.FAILED,
                         progress = 1.0,
                         stage = "处理失败",
-                        message = failure?.message?.take(240) ?: "未找到可靠歌词",
+                        message = (metadata?.exceptionOrNull() ?: cacheFailure ?: outcome.exceptionOrNull())?.message?.take(240) ?: "未找到可靠歌词",
                     )
                 }
             }
         }
         synchronized(lock) {
             if (generation == expectedGeneration && remainingWorkers.decrementAndGet() == 0) {
-                PluginLog.info("批量处理结束 失败=${items.count { it.state == LyricsBatchItemState.FAILED }}")
                 state = LyricsBatchState.COMPLETED
             }
         }

@@ -61,7 +61,7 @@ internal class TutorialController<S : TutorialStep>(
             active = false
             error = null
             onFinished()
-        } else error = "未能记住教程状态，请检查插件数据目录的写入权限后重试。"
+        } else error = "未能记住教程状态，请检查应用数据目录的写入权限后重试。"
     }
 
     fun reset() {

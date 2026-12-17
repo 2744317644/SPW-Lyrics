@@ -12,10 +12,9 @@ import dev.gaboron.spwlyrics.storage.LyricsDelaySettings
 internal data class ManualSearchState(
     val query: TrackQuery? = null,
     val metadataOnly: Boolean = false,
-    val importTiming: ((LyricsDocument) -> Unit)? = null,
     val keywords: String = "",
     val source: LyricsSource? = null,
-    val sort: CandidateSort = CandidateSort(),
+    val sort: CandidateColumn = CandidateColumn.PREFERENCE,
     val typeFilter: CandidateType = CandidateType.ALL,
     val candidates: List<CandidateScore> = emptyList(),
     val automatic: CandidateScore? = null,

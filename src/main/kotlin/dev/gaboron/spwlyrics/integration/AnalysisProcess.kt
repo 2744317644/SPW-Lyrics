@@ -1,6 +1,5 @@
 package dev.gaboron.spwlyrics.integration
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -26,7 +25,7 @@ internal class AnalysisProcess {
         // Neither page cancellation nor plugin stop waits for an unresponsive child.
         Thread.ofVirtual().name("spw-lyrics-process-stop").start {
             runCatching { process.destroyForcibly() }.onFailure {
-                PluginLog.hostWarning("终止音频分析进程失败", it)
+                System.getLogger("SPW Lyrics").log(System.Logger.Level.WARNING, "终止音频分析进程失败", it)
             }
         }
     }

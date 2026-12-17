@@ -1,12 +1,9 @@
 package dev.gaboron.spwlyrics.integration.workspace
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import androidx.compose.runtime.*
 import dev.gaboron.spwlyrics.domain.LyricsDocument
 import dev.gaboron.spwlyrics.domain.TrackQuery
 import dev.gaboron.spwlyrics.integration.metadataui.MetadataLyricsView
-import dev.gaboron.spwlyrics.integration.generationui.GenerationController
-import dev.gaboron.spwlyrics.integration.generationui.BackgroundDraft
 import java.awt.EventQueue
 import java.awt.Desktop
 import java.net.URI
@@ -14,7 +11,6 @@ import java.net.URI
 /** Owns the host page session. Hook integration supplies readiness and navigation activation. */
 internal class LyricsWorkspace(private val createSession: () -> LyricsWorkspaceSession,
     private val onFailure: (String) -> Unit,
-    val generation: GenerationController,
     val currentLyricsSourceUrl: () -> String?,
 ) : AutoCloseable {
     var session by mutableStateOf<LyricsWorkspaceSession?>(null)
@@ -25,7 +21,6 @@ internal class LyricsWorkspace(private val createSession: () -> LyricsWorkspaceS
 
     fun openLyricsSource(url: String) {
         runCatching { Desktop.getDesktop().browse(URI(url)) }.onFailure {
-            PluginLog.warning("打开歌词来源失败", it)
             onFailure("无法打开歌词来源：$url")
         }
     }
@@ -38,11 +33,10 @@ internal class LyricsWorkspace(private val createSession: () -> LyricsWorkspaceS
     private fun openSession(): LyricsWorkspaceSession? {
         if (stopped) return null
         if (!available) {
-            onFailure("歌词管理主窗口入口尚未启用，请检查类变换权限及插件启动提示。")
+            onFailure("编辑器页面尚未准备好，请重新启动应用。")
             return null
         }
         if (runCatching(beforeOpen).onFailure {
-            PluginLog.warning("打开歌词管理失败", it)
             onFailure("歌词管理页面未能打开：${it.cause?.message ?: it.message}")
         }.isFailure) return null
         return session ?: createSession().also { session = it }
@@ -65,15 +59,6 @@ internal class LyricsWorkspace(private val createSession: () -> LyricsWorkspaceS
                 active.manual.searchMetadata(query)
             }
         }
-    }
-
-    fun openDraft(draft: BackgroundDraft) = onEdt {
-        val active = session ?: openSession() ?: return@onEdt
-        if (active.metadata.state.busy || active.metadata.state.onlineImport != null) {
-            onFailure("请等待元数据编辑器完成当前操作。")
-            return@onEdt
-        }
-        active.openTimingDraft(draft.audio, draft.ttml) { generation.background.opened(draft) }
     }
 
     fun resetTutorials() = onEdt { session?.resetTutorials() }

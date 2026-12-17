@@ -15,15 +15,22 @@ internal enum class MetadataLyricsView(val title: String) {
     STRUCTURED("逐句编辑"), SOURCE("编辑原文"), PREVIEW("歌词预览"), TIMING("打轴")
 }
 
+/**
+ * Standalone build: the host has no playback engine, so the timing page cannot sample a clock.
+ * Keep the enum member for stored state compatibility but never offer the tab.
+ */
+private val visibleViews = MetadataLyricsView.entries.filter { it != MetadataLyricsView.TIMING }
+
 @Composable
 internal fun MetadataLyricsPanel(controller: MetadataEditorController, timing: LyricsTimingController,
     view: MetadataLyricsView, selectView: (MetadataLyricsView) -> Unit, modifier: Modifier) {
     val state = controller.state
     val focused = view == MetadataLyricsView.TIMING
+    val current = visibleViews.indexOf(view).coerceAtLeast(0)
     Column(modifier.tutorialTarget(MetadataTutorialTarget.LYRICS), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LyricsTabs(MetadataLyricsView.entries.map { it.title }, view.ordinal,
-            { selectView(MetadataLyricsView.entries[it]) }, compact = focused)
-        LyricsPageTransition(view, { it.ordinal }, Modifier.weight(1f).fillMaxWidth()) { section ->
+        LyricsTabs(visibleViews.map { it.title }, current,
+            { selectView(visibleViews[it]) }, compact = focused)
+        LyricsPageTransition(view, { visibleViews.indexOf(it).coerceAtLeast(0) }, Modifier.weight(1f).fillMaxWidth()) { section ->
             if (section == MetadataLyricsView.TIMING) TimingPanel(timing, Modifier.tutorialTarget(MetadataTutorialTarget.TIMING_CONTROLS))
             else LyricsSection(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().padding(16.dp)) {

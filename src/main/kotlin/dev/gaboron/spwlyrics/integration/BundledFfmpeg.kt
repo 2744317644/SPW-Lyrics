@@ -31,7 +31,7 @@ internal class BundledFfmpeg(private val cacheDirectory: Path) {
         } ?: error("当前平台不支持内置频谱解码，需使用 Windows 或 Linux x64。")
         val resource = "/native/ffmpeg/${target.directory}/${target.fileName}"
         val bytes = checkNotNull(BundledFfmpeg::class.java.getResourceAsStream(resource)) {
-            "内置音频解码器缺失，请重新安装插件。"
+            "内置音频组件缺失，请重新安装应用。"
         }.use { it.readAllBytes() }
         Asset(target, bytes, fingerprint(bytes))
     }

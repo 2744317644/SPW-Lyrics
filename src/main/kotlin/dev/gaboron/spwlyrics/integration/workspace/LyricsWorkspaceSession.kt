@@ -4,12 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import dev.gaboron.spwlyrics.application.LyricsBatchProcessor
-import dev.gaboron.spwlyrics.codec.MetadataLyricsExport
-import dev.gaboron.spwlyrics.codec.MetadataLyricsFormat
-import dev.gaboron.spwlyrics.integration.localMediaPath
-import java.nio.file.Path
 import dev.gaboron.spwlyrics.integration.batchui.BatchProcessingController
-import dev.gaboron.spwlyrics.integration.generationui.GenerationController
 import dev.gaboron.spwlyrics.integration.manualui.ManualSearchController
 import dev.gaboron.spwlyrics.integration.manualui.ManualSearchOperations
 import dev.gaboron.spwlyrics.integration.metadataui.MetadataEditorController
@@ -20,7 +15,6 @@ import dev.gaboron.spwlyrics.integration.manualui.ManualTutorialStep
 import dev.gaboron.spwlyrics.integration.batchui.BatchTutorialStep
 import dev.gaboron.spwlyrics.integration.tutorialui.*
 import dev.gaboron.spwlyrics.storage.FileAudioMetadataStore
-import dev.gaboron.spwlyrics.storage.LyricsUiStateStore
 import dev.gaboron.spwlyrics.application.TimingPlayback
 import dev.gaboron.spwlyrics.application.TimingAudioDecoder
 import dev.gaboron.spwlyrics.storage.TimingCalibrationStore
@@ -30,7 +24,7 @@ internal enum class LyricsToolPage(val title: String) {
     SEARCH("手动搜索"), METADATA("元数据编辑"), BATCH("批量管理")
 }
 
-/** All controllers outlive individual tabs and compositions. All access is on the EDT. */
+/** Controllers belong to a session, never to a tab or a composition. All access is on the EDT. */
 internal class LyricsWorkspaceSession(
     manualOperations: ManualSearchOperations,
     metadataOperations: MetadataEditorOperations,
@@ -40,9 +34,6 @@ internal class LyricsWorkspaceSession(
     timingPlayback: TimingPlayback,
     calibrationStore: TimingCalibrationStore,
     timingAudio: TimingAudioDecoder,
-    uiState: LyricsUiStateStore,
-    // Generation outlives this page so closing the workspace never drops a running queue.
-    val generation: GenerationController,
 ) : AutoCloseable {
     val manual = ManualSearchController(manualOperations)
     val metadata = MetadataEditorController(FileAudioMetadataStore(), metadataOperations)
@@ -57,18 +48,7 @@ internal class LyricsWorkspaceSession(
         if (batch.state.keys.isEmpty()) batch.load()
     }
     val batchMetadata = MetadataEditorController(FileAudioMetadataStore(), metadataOperations, lyricsWritingEnabled = false)
-    val timing = LyricsTimingController(metadata, timingPlayback, calibrationStore, timingAudio,
-        initialControls = uiState.timingControls(), saveControls = uiState::rememberTimingControls,
-        generation = generation, searchLyrics = { query, apply ->
-            if (!manual.state.mutating) {
-                select(LyricsToolPage.SEARCH, initialize = false)
-                manual.searchMetadata(query) { document ->
-                    select(LyricsToolPage.METADATA, initialize = false)
-                    selectLyricsView(MetadataLyricsView.TIMING)
-                    apply(document)
-                }
-            }
-        })
+    val timing = LyricsTimingController(metadata, timingPlayback, calibrationStore, timingAudio)
     var page by mutableStateOf(LyricsToolPage.SEARCH)
         private set
     var lyricsView by mutableStateOf(MetadataLyricsView.STRUCTURED)
@@ -88,9 +68,7 @@ internal class LyricsWorkspaceSession(
         if (!initialized.add(value)) return
         when (value) {
             LyricsToolPage.SEARCH -> Unit
-            LyricsToolPage.BATCH -> {
-                if (!batchTutorial.active) batch.load()
-            }
+            LyricsToolPage.BATCH -> if (!batchTutorial.active) batch.load()
             LyricsToolPage.METADATA -> if (!metadataTutorial.active && metadata.state.loaded == null && !metadata.state.busy) metadata.current()
         }
     }
@@ -110,40 +88,9 @@ internal class LyricsWorkspaceSession(
         lyricsView = value
     }
 
-    fun editGeneratedLyrics() {
-        val state = generation.state
-        val track = state.selected ?: return
-        val audio = state.audioPath ?: localMediaPath(track.path) ?: return
-        val ttml = state.result?.rawTtml
-        if (ttml != null) openTimingDraft(audio, ttml)
-        else if (!manual.state.mutating) {
-            select(LyricsToolPage.SEARCH, initialize = false)
-            manual.searchMetadata(track) { document ->
-                openTimingDraft(audio, MetadataLyricsExport.encode(document, MetadataLyricsFormat.TTML))
-            }
-        }
-    }
-
-    fun openTimingDraft(audio: Path, ttml: String, onImported: () -> Unit = {}) {
-        metadata.importGenerated(audio, ttml, opening = {
-            select(LyricsToolPage.METADATA, initialize = false)
-            selectLyricsView(MetadataLyricsView.STRUCTURED)
-        }, ready = {
-            if (page == LyricsToolPage.METADATA) selectLyricsView(MetadataLyricsView.TIMING)
-            onImported()
-        })
-    }
-
     fun requestClose(close: () -> Unit) {
         if (metadata.state.pendingDiscard != null || batchMetadata.state.pendingDiscard != null) return
         metadata.requestDiscard { batchMetadata.requestDiscard(close) }
     }
-    override fun close() {
-        generation.background.detach()
-        timing.close()
-        manual.close()
-        metadata.close()
-        batchMetadata.close()
-        batch.close()
-    }
+    override fun close() { timing.close(); manual.close(); metadata.close(); batchMetadata.close(); batch.close() }
 }

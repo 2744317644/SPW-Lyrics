@@ -1,6 +1,5 @@
 package dev.gaboron.spwlyrics.application
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import dev.gaboron.spwlyrics.domain.*
 import dev.gaboron.spwlyrics.provider.LyricsProvider
 import dev.gaboron.spwlyrics.provider.ProviderSearchFailure
@@ -33,7 +32,6 @@ internal class ManualLyricsSearch(
             }
             runCatching { provider.searchManual(query, keywords, 8, report) }.getOrElse { error ->
                 if (error !is InterruptedException && !Thread.currentThread().isInterrupted) {
-                    PluginLog.taskFailure("手动搜索异常 ${provider.source}", error)
                     report(ProviderSearchFailure.status(provider.source, error))
                 }
                 emptyList()

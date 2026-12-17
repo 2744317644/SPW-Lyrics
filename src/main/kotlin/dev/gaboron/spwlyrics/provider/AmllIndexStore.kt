@@ -1,6 +1,5 @@
 package dev.gaboron.spwlyrics.provider
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import dev.gaboron.spwlyrics.domain.LyricsCandidate
 import dev.gaboron.spwlyrics.domain.TrackQuery
 import dev.gaboron.spwlyrics.domain.LyricsSource
@@ -117,7 +116,7 @@ internal class AmllIndexStore(
                     val recycled = runCatching { Desktop.isDesktopSupported() &&
                         Desktop.getDesktop().isSupported(Desktop.Action.MOVE_TO_TRASH) &&
                         Desktop.getDesktop().moveToTrash(temporary.toFile()) }.getOrDefault(false)
-                    if (!recycled) PluginLog.hostWarning("AMLL 临时索引清理失败")
+                    if (!recycled) System.getLogger("SPW Lyrics").log(System.Logger.Level.WARNING, "AMLL 临时索引保留在：$temporary")
                 }
             }
             updated

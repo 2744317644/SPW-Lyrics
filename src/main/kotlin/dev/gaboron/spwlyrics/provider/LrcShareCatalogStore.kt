@@ -1,6 +1,5 @@
 package dev.gaboron.spwlyrics.provider
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import java.awt.Desktop
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -38,11 +37,12 @@ internal class LrcShareCatalogStore(private val directory: Path) {
                         Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.MOVE_TO_TRASH) &&
                             Desktop.getDesktop().moveToTrash(temporary.toFile())
                     }.getOrDefault(false)
-                    if (!recycled) PluginLog.hostWarning("LrcShare 临时目录快照清理失败")
+                    if (!recycled) System.getLogger("SPW Lyrics").log(System.Logger.Level.WARNING,
+                        "LrcShare 临时目录快照保留在：$temporary")
                 }
             }
         }.onFailure {
-            PluginLog.hostWarning("LrcShare 目录快照未能写入缓存。", it)
+            System.getLogger("SPW Lyrics").log(System.Logger.Level.WARNING, "LrcShare 目录快照未能写入缓存。")
         }
     }
 }

@@ -1,13 +1,11 @@
 package dev.gaboron.spwlyrics.integration.manualui
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.gaboron.spwlyrics.application.ManualLyricsSelection
 import dev.gaboron.spwlyrics.domain.CandidateScore
 import dev.gaboron.spwlyrics.domain.LyricsCandidate
-import dev.gaboron.spwlyrics.domain.LyricsDocument
 import dev.gaboron.spwlyrics.domain.LyricsPart
 import dev.gaboron.spwlyrics.domain.LyricsPlaybackContent
 import dev.gaboron.spwlyrics.domain.LyricsSource
@@ -26,7 +24,7 @@ import java.util.concurrent.Future
 /** Owns asynchronous requests and presentation state; domain rules stay behind operations. */
 internal class ManualSearchController(private val operations: ManualSearchOperations, initialState: ManualSearchState? = null) : AutoCloseable {
     var state by mutableStateOf(initialState ?: ManualSearchState(
-        sort = CandidateSort.restore(operations.candidateSort()),
+        sort = CandidateColumn.entries.firstOrNull { it.name == operations.candidateSort() } ?: CandidateColumn.PREFERENCE,
         source = LyricsSource.entries.firstOrNull { it.name == operations.searchSource() },
     ))
         private set
@@ -45,15 +43,15 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
     private var inspection: Future<*>? = null
     private var automatic: Future<*>? = null
 
-    fun searchMetadata(query: TrackQuery, importTiming: ((LyricsDocument) -> Unit)? = null) {
+    fun searchMetadata(query: TrackQuery) {
         if (closed || state.mutating) return
         trackRead?.cancel(true)
         ++trackGeneration
         invalidateTrackResults()
         state = ManualSearchState(query = query, source = state.source, sort = state.sort, typeFilter = CandidateType.ALL,
-            metadataOnly = true, importTiming = importTiming, readingTrack = false,
+            metadataOnly = true, readingTrack = false,
             keywords = listOf(query.title, query.artists.joinToString(" ")).filter(String::isNotBlank).joinToString(" "),
-            status = if (importTiming != null) "正在搜索歌词…" else "正在为编辑中的歌曲匹配在线信息与封面…")
+            status = "正在为编辑中的歌曲匹配在线信息与封面…")
         search()
     }
 
@@ -118,10 +116,9 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
     }
 
     fun sort(value: CandidateColumn) {
-        if (closed) return
-        val sort = state.sort.select(value)
-        state = state.copy(sort = sort)
-        runCatching { check(operations.saveCandidateSort(sort.storedValue)) { "排序已切换，但未能记住本次选择，请检查本地数据目录权限。" } }
+        if (closed || value == state.sort) return
+        state = state.copy(sort = value)
+        runCatching { check(operations.saveCandidateSort(value.name)) { "排序已切换，但未能记住本次选择，请检查本地数据目录权限。" } }
             .onFailure(::reportFailure)
     }
 
@@ -323,10 +320,7 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         submit({ trackGeneration == generation }, action, { result ->
             state = state.copy(mutating = false)
             if (result) { success(); status(message) }
-            else {
-                PluginLog.warning("未能应用单曲设置，歌曲或候选可能已变化")
-                status("操作未完成：当前歌曲可能已变化，请刷新当前歌曲后重试。", true)
-            }
+            else status("操作未完成：当前歌曲可能已变化，请刷新当前歌曲后重试。", true)
             resumeFollowingPlayback()
         }, ::mutationFailed)
     }
@@ -345,10 +339,7 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
 
     private fun status(message: String, error: Boolean = false) { state = state.copy(status = message, error = error) }
     private fun invalidDelay() = status("请输入 -60000 到 60000 之间的整数毫秒。", true)
-    private fun reportFailure(error: Throwable) {
-        PluginLog.taskFailure("手动搜索操作失败", error)
-        status("操作失败：${error.message ?: "未知错误"}", true)
-    }
+    private fun reportFailure(error: Throwable) = status("操作失败：${error.message ?: "未知错误"}", true)
 
     private fun <T> submit(current: () -> Boolean, action: () -> T, complete: (T) -> Unit, failure: (Throwable) -> Unit): Future<*>? {
         if (closed) return null

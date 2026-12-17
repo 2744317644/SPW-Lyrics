@@ -30,33 +30,17 @@ internal object TtmlEditCodec {
                 else words(child)
             } }
             words(element)
-            val wordElements = wordNodes.toHashSet()
-            val wordOffsets = mutableMapOf<Element, Int>()
-            val rawText = element.lyricText(trim = false) { child, offset ->
-                if (child in wordElements) wordOffsets[child] = offset
-            }
-            val text = rawText.trim()
-            val leadingSpace = rawText.length - rawText.trimStart().length
+            val text = element.lyricText()
             val start = element.time("begin") ?: wordNodes.firstOrNull()?.time("begin")
             val end = element.endTime() ?: wordNodes.lastOrNull()?.endTime()
-            val ancestors = generateSequence(element as Node?) { it.parentNode }.filterIsInstance<Element>()
             rows += EditableLyricLine(rows.size, element.path(), LyricEditTime.format(start), LyricEditTime.format(end),
-                text, ancestors.map { it.attribute("agent") }.firstOrNull(String::isNotBlank).orEmpty(),
+                text, generateSequence(element as Node?) { it.parentNode }.filterIsInstance<Element>()
+                    .map { it.attribute("agent") }.firstOrNull(String::isNotBlank).orEmpty(),
                 element.role() in backgrounds,
                 secondary.read(element, translations),
                 secondary.read(element, romanizations),
-                wordNodes.map { word ->
-                    val wordText = word.lyricText(trim = false)
-                    val visible = wordText.trim()
-                    val offset = wordOffsets[word]?.let { it - leadingSpace + wordText.length - wordText.trimStart().length }
-                    val range = offset?.takeIf { visible.isNotEmpty() && text.startsWith(visible, it) }
-                        ?.let { it until it + visible.length }
-                    EditableLyricWord(word.path(), LyricEditTime.format(word.time("begin")),
-                        LyricEditTime.format(word.endTime()), wordText, word.elements().isNotEmpty(), range)
-                },
-                language = ancestors.firstNotNullOfOrNull {
-                    it.getAttributeNS(XMLConstants.XML_NS_URI, "lang").takeIf(String::isNotBlank)
-                })
+                wordNodes.map { word -> EditableLyricWord(word.path(), LyricEditTime.format(word.time("begin")),
+                    LyricEditTime.format(word.endTime()), word.lyricText(trim = false), word.elements().isNotEmpty()) })
         }
         val paragraphs = xml.getElementsByTagNameNS("*", "p")
         for (i in 0 until paragraphs.length) {
@@ -70,68 +54,6 @@ internal object TtmlEditCodec {
             nested(paragraph)
         }
         return EditableLyrics(raw, rows, TtmlVocalParts.mainAgent(xml.documentElement))
-    }
-
-    fun localAgents(base: EditableLyrics): Map<Int, String> {
-        val root = TtmlXmlDocument.parse(base.raw).documentElement
-        return base.lines.filterNot { it.background }.associate { it.id to resolve(root, it.path).attribute("agent") }
-    }
-
-    internal data class PartialAlignmentBounds(val first: Long?, val last: Long?, val paragraphEnd: Long?)
-
-    /** Partial visible word timing is still a source marker, even when it cannot be edited as a word. */
-    fun partialAlignmentBounds(base: EditableLyrics): Map<Int, PartialAlignmentBounds> {
-        val xml = TtmlXmlDocument.parse(base.raw)
-        return buildMap {
-            for (row in base.lines) {
-                if (row.background) continue
-                var seen = false
-                var previousStart = -1L
-                var previousEnd = -1L
-                var first: Long? = null
-                var last: Long? = null
-                fun scan(node: Element, container: LongRange? = null) {
-                    for (child in node.elements()) {
-                        if (child.role().lowercase() in translations + romanizations + backgrounds +
-                            setOf("x-rt", "x-rt-before", "x-rt-after")) continue
-                        var enclosed = container
-                        var closingTime: Long? = null
-                        if (child.localName == "span" && child.lyricText().isNotBlank()) {
-                            val begin = child.time("begin")
-                            val end = child.endTime()
-                            require((begin == null || end == null || begin <= end) &&
-                                (container == null || (begin == null || begin in container) && (end == null || end in container))) {
-                                "第 ${row.id + 1} 行已有 TTML 时间冲突，已保留原歌词。"
-                            }
-                            // Visit starts before children and ends afterwards: nested styles
-                            // can end before their parent, but sibling markers cannot go backwards.
-                            if (begin != null) {
-                                require(begin >= previousStart) { "第 ${row.id + 1} 行已有 TTML 时间冲突，已保留原歌词。" }
-                                previousStart = begin
-                            }
-                            closingTime = end
-                            if (begin != null && end != null) enclosed = begin..end
-                            if ((begin == null || end == null) &&
-                                listOf("begin", "end", "dur").any { child.attribute(it).isNotBlank() }) {
-                                seen = true
-                                begin?.let { first = minOf(first ?: it, it); last = maxOf(last ?: it, it) }
-                                end?.let { first = minOf(first ?: it, it); last = maxOf(last ?: it, it) }
-                            }
-                        }
-                        scan(child, enclosed)
-                        if (closingTime != null) {
-                            require(closingTime >= previousEnd && closingTime >= previousStart) {
-                                "第 ${row.id + 1} 行已有 TTML 时间冲突，已保留原歌词。"
-                            }
-                            previousEnd = closingTime
-                        }
-                    }
-                }
-                val paragraph = resolve(xml.documentElement, row.path)
-                scan(paragraph)
-                if (seen) put(row.id, PartialAlignmentBounds(first, last, paragraph.endTime()))
-            }
-        }
     }
 
     fun apply(base: EditableLyrics, edits: Map<Int, EditableLyricLine>,
@@ -206,17 +128,16 @@ internal object TtmlEditCodec {
     private fun Element.removeLocalAttribute(name: String) {
         (0 until attributes.length).map { attributes.item(it) }.filter { it.localName == name || it.nodeName == name }.forEach { removeAttributeNode(it as org.w3c.dom.Attr) }
     }
-    private fun Element.time(name: String) = attribute(name).replace(',', '.').takeIf(String::isNotBlank)?.let {
+    private fun Element.time(name: String) = attribute(name).takeIf(String::isNotBlank)?.let {
         LyricEditTime.parse(if (it.matches(Regex("[0-9.]+"))) "${it}s" else it)
     }
     private fun Element.endTime(): Long? = time("end") ?: time("dur")?.let { duration -> time("begin")?.plus(duration) }
     private fun Element.attribute(name: String) = (0 until attributes.length).map { attributes.item(it) }.firstOrNull { it.localName == name || it.nodeName == name }?.nodeValue.orEmpty()
     private fun Element.role() = attribute("role")
     private fun Element.elements() = (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }
-    private fun Element.lyricText(trim: Boolean = true, onElement: ((Element, Int) -> Unit)? = null): String = buildString {
+    private fun Element.lyricText(trim: Boolean = true): String = buildString {
         fun walk(node: Node) {
             if (node is Element && node !== this@lyricText && node.role() in translations + romanizations + backgrounds + setOf("x-rt", "x-rt-before", "x-rt-after")) return
-            if (node is Element) onElement?.invoke(node, length)
             if (node.nodeType == Node.TEXT_NODE || node.nodeType == Node.CDATA_SECTION_NODE) append(node.nodeValue)
             else if (node is Element && node.localName == "br") append('\n')
             else for (i in 0 until node.childNodes.length) walk(node.childNodes.item(i))

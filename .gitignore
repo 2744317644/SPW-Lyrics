@@ -9,3 +9,7 @@ out/
 *.tmp
 .env
 local.properties
+
+# 打包产物与本地缓存
+dist/
+.wix-cache/

@@ -1,6 +1,5 @@
 package dev.gaboron.spwlyrics.storage
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import dev.gaboron.spwlyrics.codec.SpwLyricsEncoder
 import dev.gaboron.spwlyrics.codec.removeLegacyLrcRedCredit
 import dev.gaboron.spwlyrics.domain.LyricsCandidate
@@ -42,7 +41,6 @@ data class ManualOverride(
     val embedded: Boolean = false,
     val parts: Set<LyricsPart> = LyricsPart.ALL,
     val romanizationFirst: Boolean = false,
-    val sidecarExtension: String? = null,
 ) {
     internal val content get() = LyricsPlaybackContent(parts, romanizationFirst)
 }
@@ -59,19 +57,13 @@ interface LyricsCache {
     fun removeOverride(query: TrackQuery)
 
     fun getSelection(query: TrackQuery): ManualOverride? =
-        getOverride(savedLyricsQuery(query))?.takeIf { it.local && (it.embedded || it.sidecarExtension != null) } ?: getOverride(query)
+        getOverride(savedLyricsQuery(query))?.takeIf { it.local && it.embedded } ?: getOverride(query)
 
     fun selectSavedLyrics(query: TrackQuery) = putOverride(savedLyricsQuery(query), ManualOverride(local = true, embedded = true))
 
-    fun selectSavedSidecar(query: TrackQuery, extension: String) {
-        require(extension in setOf("ttml", "spl", "lrc"))
-        putOverride(savedLyricsQuery(query), ManualOverride(local = true, sidecarExtension = extension))
-    }
-
     fun clearSavedLyrics(query: TrackQuery) {
         val saved = savedLyricsQuery(query)
-        if (getOverride(saved)?.let { it.embedded || it.sidecarExtension != null } == true)
-            putOverride(saved, ManualOverride(local = false))
+        if (getOverride(saved)?.embedded == true) putOverride(saved, ManualOverride(local = false))
     }
 }
 
@@ -103,8 +95,7 @@ class FileLyricsCache(
         return synchronized(trackLock(key)) {
             synchronized(memory) { memory[key]?.takeIf(::validLyrics)?.let { return it } }
             val stored = read(layout.lyrics(query))?.let { raw ->
-                runCatching { json.decodeFromString<CachedLyrics>(raw).takeIf(::validLyrics)?.restorePlayback() }
-                    .onFailure { PluginLog.taskFailure("解析歌词缓存失败", it) }.getOrNull()
+                runCatching { json.decodeFromString<CachedLyrics>(raw).takeIf(::validLyrics)?.restorePlayback() }.getOrNull()
             }
             stored?.let { synchronized(memory) { memory[key] = it } }
             stored
@@ -133,10 +124,7 @@ class FileLyricsCache(
         return synchronized(trackLock(key)) {
             synchronized(overrides) { if (overrides.containsKey(key)) return overrides[key] }
             val stored = read(layout.override(query))
-                ?.let { raw ->
-                    runCatching { json.decodeFromString<ManualOverride>(raw) }
-                        .onFailure { PluginLog.taskFailure("解析单曲选择失败", it) }.getOrNull()
-                }
+                ?.let { runCatching { json.decodeFromString<ManualOverride>(it) }.getOrNull() }
                 ?.takeIf { it.modelVersion == MANUAL_OVERRIDE_MODEL_VERSION }
             synchronized(overrides) { overrides[key] = stored }
             stored
@@ -176,8 +164,7 @@ class FileLyricsCache(
         Instant.ofEpochMilli(epochMs).plus(ttl).isBefore(clock.instant())
 
     private fun read(path: Path): String? = if (Files.isRegularFile(path)) {
-        runCatching { Files.readString(path, StandardCharsets.UTF_8) }
-            .onFailure { PluginLog.taskFailure("读取歌词缓存失败", it) }.getOrNull()
+        runCatching { Files.readString(path, StandardCharsets.UTF_8) }.getOrNull()
     } else {
         null
     }

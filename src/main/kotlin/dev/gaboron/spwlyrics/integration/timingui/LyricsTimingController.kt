@@ -1,17 +1,11 @@
 package dev.gaboron.spwlyrics.integration.timingui
 
-import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import androidx.compose.runtime.*
 import dev.gaboron.spwlyrics.application.*
 import dev.gaboron.spwlyrics.codec.LyricEditTime
-import dev.gaboron.spwlyrics.codec.TtmlEditCodec
-import dev.gaboron.spwlyrics.integration.generationui.GenerationController
-import dev.gaboron.spwlyrics.integration.generationui.DraftSource
-import dev.gaboron.spwlyrics.integration.metadataui.MetadataEditorState
 import dev.gaboron.spwlyrics.codec.TimingTextChange
 import dev.gaboron.spwlyrics.codec.TimingTextFormatting
 import dev.gaboron.spwlyrics.codec.TimingWordPreparation
-import dev.gaboron.spwlyrics.codec.TimingWordAlignment
 import dev.gaboron.spwlyrics.domain.*
 import dev.gaboron.spwlyrics.integration.metadataui.MetadataEditorController
 import dev.gaboron.spwlyrics.integration.metadataui.TimingDraft
@@ -26,10 +20,6 @@ import java.util.ArrayDeque
 internal class LyricsTimingController(private val editor: MetadataEditorController, private val transport: TimingPlayback,
     calibrationStore: TimingCalibrationStore = MemoryTimingCalibrationStore(),
     decoder: TimingAudioDecoder? = null, createBeatAudio: () -> CalibrationBeatAudio = ::JavaSoundCalibrationAudio,
-    initialControls: TimingControls = TimingControls(),
-    private val saveControls: (TimingControls) -> Boolean = { true },
-    val generation: GenerationController? = null,
-    private val searchLyrics: (TrackQuery, (LyricsDocument) -> Unit) -> Unit = { _, _ -> },
 ) : AutoCloseable {
     val calibration = TimingCalibrationController(calibrationStore, createBeatAudio)
     val spectrum = TimingSpectrumController(decoder ?: object : TimingAudioDecoder {
@@ -40,7 +30,6 @@ internal class LyricsTimingController(private val editor: MetadataEditorControll
     val audioPath get() = editor.state.loaded?.path
     var state by mutableStateOf(TimingEditorState()); private set
     var playback by mutableStateOf<TimingPlaybackSnapshot?>(null); private set
-    var controls by mutableStateOf(initialControls); private set
     var selectionRevision by mutableIntStateOf(0); private set
     private var loaded: Any? = null
     private var base: EditableLyrics? = null
@@ -62,7 +51,7 @@ internal class LyricsTimingController(private val editor: MetadataEditorControll
             playback = transport.read(path)
             if (originalRate == null) originalRate = playback?.rate
             state = state.copy(available = true, error = if (!state.available) false else state.error,
-                message = if (!state.available) "已连接宿主，可以开始打轴。" else state.message)
+                message = if (!state.available) "已连接宿主。F 词首 · G 连续轴 · H 词尾；可用空格播放/暂停。" else state.message)
         } catch (error: Exception) {
             playback = null
             pressing.clear()
@@ -191,77 +180,11 @@ internal class LyricsTimingController(private val editor: MetadataEditorControll
         syncDraft()
     }
 
-    val canStartTiming get() = editor.state.let {
-        it.loaded != null && !it.busy && !it.validating && it.onlineImport == null &&
-            it.pendingWrite == null && it.pendingDiscard == null
-    }
-
-    fun autoTime() {
-        if (!canStartTiming) return
-        val track = editor.editingTrack() ?: return
-        val before = editor.state
-        if (before.previewError != null) {
-            fail(IllegalArgumentException("请先修正歌词格式或手动搜索歌词。"))
-            return
-        }
-        pressing.clear()
-        val loaded = before.loaded ?: return
-        val source = DraftSource(loaded.path, loaded.revision, before.draft.lyrics)
-        generation?.alignEditor(track, before.preview, source) { lyrics ->
-            source.matches(editor.state) && replaceLyrics(editor.state, lyrics)
-        }
-    }
-
-    // Retry once the editor is ready, including when the user reopened the same document.
-    fun applyPendingDraft() {
-        val controller = generation ?: return
-        if (!canStartTiming || controller.state.busy) return
-        val current = editor.state
-        val pending = controller.background.drafts.lastOrNull { it.source?.matches(current) == true } ?: return
-        if (replaceLyrics(current, pending.lyrics)) controller.applied(pending)
-    }
-
-    fun searchTimingLyrics() {
-        if (!canStartTiming) return
-        val track = editor.editingTrack() ?: return
-        val before = editor.state
-        searchLyrics(track) { document ->
-            perform {
-                check(replaceLyrics(before, TtmlEditCodec.open(document))) { "草稿已变化，请重新搜索。" }
-            }
-        }
-    }
-
-    private fun replaceLyrics(before: MetadataEditorState, lyrics: EditableLyrics): Boolean {
-        val current = editor.state
-        if (!canStartTiming || current.loaded !== before.loaded || current.draft.lyrics != before.draft.lyrics ||
-            current.structured !== before.structured || current.lineEdits !== before.lineEdits) return false
-        syncDraft()
-        val previous = state.progress
-        val old = before.structured?.let { TimingDraft(it, before.lineEdits, before.draft.lyrics) }
-        val after = TimingDraft(lyrics, emptyMap(), lyrics.raw)
-        if (!restoreDraft(after)) return false
-        val next = TimingProgress(LyricTiming.cursors(state.lines).firstOrNull())
-        if (old != null) rememberEdit(Edit(previous, next) { redo -> restoreDraft(if (redo) after else old) })
-        pressing.clear()
-        state = state.copy(progress = next, skipped = emptySet(), emptyBeats = emptyMap(), error = false)
-        next.cursor?.let { editor.selectLine(it.lineId) }
-        selectionRevision++
-        syncDraft()
-        return true
-    }
-
     fun prepare(mode: TimingSplit) = changeText { TimingWordPreparation.prepare(it, mode) }
 
     fun format(format: TimingTextFormat) = changeText { TimingTextFormatting.format(it, format) }
 
-    fun preparePronunciationAt(line: EditableLyricLine, offset: Int) {
-        syncDraft()
-        if (state.lines.none { it.id == line.id && it.text == line.text && it.words.isEmpty() }) return
-        changeText(anchor = line.id to offset) { TimingWordPreparation.prepare(it, TimingSplit.PRONUNCIATION, onlyUntimed = true) }
-    }
-
-    private fun changeText(anchor: Pair<Int, Int>? = null, transform: (EditableLyrics) -> TimingTextChange) = perform {
+    private fun changeText(transform: (EditableLyrics) -> TimingTextChange) = perform {
         syncDraft()
         if (state.busy || state.preparing) return@perform
         pressing.clear()
@@ -269,20 +192,12 @@ internal class LyricsTimingController(private val editor: MetadataEditorControll
         editor.transformTimingText(transform) { before, after ->
             adoptDraft()
             val cursors = LyricTiming.cursors(state.lines, state.skipped)
-            val requested = anchor?.let { (id, offset) ->
-                val line = state.lines.firstOrNull { it.id == id }
-                val word = line?.let(TimingWordAlignment::from)?.ranges?.indexOfFirst { it != null && offset in it }
-                word?.takeIf { it >= 0 }?.let { TimingCursor(id, it) }
-            }
             val next = when {
-                requested != null -> TimingProgress(requested)
                 previous.cursor in cursors -> previous
                 else -> TimingProgress(cursors.firstOrNull { it.lineId == editor.state.selectedLineId } ?: cursors.firstOrNull())
             }
             rememberEdit(Edit(previous, next) { redoing -> restoreDraft(if (redoing) after else before) })
-            state = state.copy(progress = next, skipped = if (requested != null) state.skipped - requested.lineId else state.skipped,
-                error = false)
-            if (requested != null) editor.selectLine(requested.lineId)
+            state = state.copy(progress = next, error = false)
             selectionRevision++
             syncDraft()
         }
@@ -311,7 +226,7 @@ internal class LyricsTimingController(private val editor: MetadataEditorControll
         val next = TimingProgress(cursor)
         rememberEdit(Edit(previous, next) { redoing -> apply(mapOf(before.id to if (redoing) after else before)) })
         pressing.clear()
-        state = state.copy(progress = next, error = false, message = "已调整区间，可用 ${controls.shortcut(TimingCommand.UNDO).label} 撤销。")
+        state = state.copy(progress = next, error = false, message = "已调整区间，可用 Ctrl+Z 撤销。")
         editor.selectLine(cursor.lineId)
         selectionRevision++
         syncDraft()
@@ -337,17 +252,7 @@ internal class LyricsTimingController(private val editor: MetadataEditorControll
     }
 
     fun playPause() = perform { val sample = read(); val path = editor.state.loaded!!.path; if (sample.playing) transport.pause(path) else transport.play(path); cancelPress() }
-    fun seekStep(forward: Boolean) = perform {
-        val sample = read()
-        seekTo(controls.seekTarget(sample.positionMs, sample.durationMs, forward))
-    }
-
-    fun changeControls(value: TimingControls) {
-        if (controls == value) return
-        check(saveControls(value)) { "无法保存打轴设置，请检查插件数据目录。" }
-        cancelPress()
-        controls = value
-    }
+    fun seek(deltaMs: Long) = perform { val sample = read(); transport.seek(editor.state.loaded!!.path, (sample.positionMs + deltaMs).coerceAtLeast(0)); cancelPress() }
     fun seekToCursor() = perform {
         val cursor = state.cursor ?: return@perform
         val word = state.lines.first { it.id == cursor.lineId }.words[cursor.word]
@@ -375,7 +280,7 @@ internal class LyricsTimingController(private val editor: MetadataEditorControll
                 changedRate = false
             } catch (error: Exception) {
                 fail(error)
-                PluginLog.hostWarning("恢复打轴前倍速失败", error)
+                System.getLogger("SPW Lyrics").log(System.Logger.Level.WARNING, "恢复打轴前倍速失败", error)
                 return
             }
         }
@@ -386,7 +291,6 @@ internal class LyricsTimingController(private val editor: MetadataEditorControll
     private fun perform(action: () -> Unit) { try { action() } catch (error: Exception) { pressing.clear(); fail(error) } }
     private fun fail(error: Exception) {
         val cause = if (error is InvocationTargetException) error.targetException else error
-        if (!state.error) PluginLog.taskFailure("打轴播放操作失败", cause)
         state = state.copy(error = true, message = cause.message ?: "宿主操作未完成，请检查当前播放歌曲。")
     }
     override fun close() { leave(); spectrum.close(); calibration.close() }
