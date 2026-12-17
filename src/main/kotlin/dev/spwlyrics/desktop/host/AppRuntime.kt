@@ -132,7 +132,7 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
         private set
     var toast by mutableStateOf<String?>(null)
         private set
-    var darkTheme by mutableStateOf(true)
+    var darkTheme by mutableStateOf(false)
         private set
     var settingsRequested by mutableStateOf(false)
     var lyricsLoading by mutableStateOf(false)
@@ -446,7 +446,12 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
         }
     }
     fun toggleTheme() {
-        darkTheme = !darkTheme
+        applyDarkTheme(!darkTheme)
+    }
+
+    fun applyDarkTheme(value: Boolean) {
+        if (darkTheme == value) return
+        darkTheme = value
         settings.darkTheme = darkTheme
     }
 

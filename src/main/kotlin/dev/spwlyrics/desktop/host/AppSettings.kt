@@ -1,4 +1,4 @@
-﻿package dev.spwlyrics.desktop.host
+package dev.spwlyrics.desktop.host
 
 import dev.gaboron.spwlyrics.application.AutomaticReplacementPolicy
 import dev.gaboron.spwlyrics.domain.LyricsContentMode
@@ -43,7 +43,7 @@ internal class AppSettings private constructor(
         }
 
     var darkTheme: Boolean
-        get() = values.getProperty(KEY_DARK_THEME, "true").toBoolean()
+        get() = values.getProperty(KEY_DARK_THEME, "false").toBoolean()
         set(value) = write(mapOf(KEY_DARK_THEME to value.toString())).let { }
 
     var volume: Float

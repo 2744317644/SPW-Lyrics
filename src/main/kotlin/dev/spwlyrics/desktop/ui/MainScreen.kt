@@ -1,12 +1,14 @@
+@file:OptIn(com.moriafly.salt.ui.UnstableSaltUiApi::class)
+
 package dev.spwlyrics.desktop.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,13 +17,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
@@ -33,26 +34,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.moriafly.salt.ui.Button
 import com.moriafly.salt.ui.ButtonAppearance
+import com.moriafly.salt.ui.Card
 import com.moriafly.salt.ui.ControlSize
+import com.moriafly.salt.ui.ItemButton
+import com.moriafly.salt.ui.ItemCheck
+import com.moriafly.salt.ui.ItemContainer
+import com.moriafly.salt.ui.ItemDivider
+import com.moriafly.salt.ui.ItemEdit
+import com.moriafly.salt.ui.ItemSwitcher
+import com.moriafly.salt.ui.RoundedColumn
 import com.moriafly.salt.ui.SaltTheme
+import com.moriafly.salt.ui.Surface
 import com.moriafly.salt.ui.Text
 import dev.gaboron.spwlyrics.application.AutomaticReplacementPolicy
 import dev.gaboron.spwlyrics.domain.LyricsContentMode
 import dev.gaboron.spwlyrics.domain.LyricsPriorityMode
 import dev.gaboron.spwlyrics.integration.batchui.BatchProcessingContent
 import dev.gaboron.spwlyrics.integration.composeui.DesktopButton
-import dev.gaboron.spwlyrics.integration.composeui.DesktopCheck
 import dev.gaboron.spwlyrics.integration.composeui.DesktopDialog
-import dev.gaboron.spwlyrics.integration.composeui.DesktopField
-import dev.gaboron.spwlyrics.integration.composeui.DesktopGlyph
 import dev.gaboron.spwlyrics.integration.manualui.ManualSearchContent
 import dev.gaboron.spwlyrics.integration.metadataui.MetadataDiscardDialog
 import dev.gaboron.spwlyrics.integration.metadataui.MetadataEditorContent
@@ -93,7 +99,7 @@ internal fun MainScreen(runtime: AppRuntime) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(SaltTheme.colors.background)) {
+    Surface(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize()) {
             Sidebar(runtime, Modifier.width(304.dp).fillMaxHeight())
             Box(Modifier.width(1.dp).fillMaxHeight().background(SaltTheme.colors.stroke))
@@ -102,7 +108,7 @@ internal fun MainScreen(runtime: AppRuntime) {
                 Box(Modifier.width(1.dp).fillMaxWidth().height(1.dp).background(SaltTheme.colors.stroke))
                 if (session == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("正在准备编辑器…", color = SaltTheme.colors.subText, fontSize = 14.sp)
+                        Text("正在准备编辑器…", color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
                     }
                 } else {
                     PageHeader(runtime, session)
@@ -122,7 +128,7 @@ private fun TopBar(runtime: AppRuntime, onOpenSettings: () -> Unit) {
     val track = runtime.currentTrack
     Row(
         Modifier.fillMaxWidth().height(64.dp)
-            .background(Brush.horizontalGradient(listOf(SaltTheme.colors.subBackground, SaltTheme.colors.background)))
+            .background(SaltTheme.colors.background)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -130,15 +136,14 @@ private fun TopBar(runtime: AppRuntime, onOpenSettings: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(
                 track?.title ?: "未选择歌曲",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = SaltTheme.textStyles.main.copy(fontWeight = FontWeight.SemiBold),
                 color = SaltTheme.colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 track?.let { track.artistText.ifBlank { it.fileName } } ?: "从左侧曲库选择歌曲，或直接打开音频文件",
-                fontSize = 12.sp,
+                style = SaltTheme.textStyles.sub,
                 color = SaltTheme.colors.subText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -185,7 +190,7 @@ private fun PageHeader(runtime: AppRuntime, session: LyricsWorkspaceSession) {
             LyricsToolPage.SEARCH -> "从在线歌词源搜索、预览并导入歌词；也可以从本地文件导入。"
             LyricsToolPage.BATCH -> "选择多首歌曲，批量匹配歌词或写入元数据。"
         }
-        Text(hint, fontSize = 12.sp, color = SaltTheme.colors.subText.copy(alpha = 0.85f))
+        Text(hint, style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
     }
 }
 
@@ -225,45 +230,36 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(SaltTheme.colors.highlight),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("♪", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            }
+            Image(
+                painterResource("app-icon.png"),
+                contentDescription = "SPW Lyrics",
+                modifier = Modifier.size(36.dp).clip(SaltTheme.shapes.medium),
+            )
             Column {
-                Text("SPW Lyrics", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = SaltTheme.colors.text)
-                Text("音乐标签编辑器", fontSize = 11.sp, color = SaltTheme.colors.subText)
+                Text(
+                    "SPW Lyrics",
+                    style = SaltTheme.textStyles.main.copy(fontWeight = FontWeight.Bold),
+                    color = SaltTheme.colors.text,
+                )
+                Text("音乐标签编辑器", style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
             }
         }
 
-        Row(
+        RoundedColumn(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            paddingValues = PaddingValues(0.dp),
         ) {
-            Button(
-                text = "导入文件夹",
-                onClick = { runtime.chooseLibraryFolder() },
-                modifier = Modifier.weight(1f),
-                appearance = ButtonAppearance.Subtle,
-                size = ControlSize.Small,
-            )
-            Button(
-                text = "打开文件",
-                onClick = { runtime.chooseAudioFile() },
-                modifier = Modifier.weight(1f),
-                appearance = ButtonAppearance.Subtle,
-                size = ControlSize.Small,
-            )
+            ItemButton({ runtime.chooseLibraryFolder() }, "导入文件夹")
+            ItemDivider()
+            ItemButton({ runtime.chooseAudioFile() }, "打开文件")
         }
 
-        DesktopField(
-            value = filter,
-            onValueChange = { filter = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-            placeholder = "搜索歌曲、歌手或文件名",
-            glyph = DesktopGlyph.Search,
-        )
+        RoundedColumn(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            paddingValues = PaddingValues(0.dp),
+        ) {
+            ItemEdit(filter, { filter = it }, hint = "搜索歌曲、歌手或文件名")
+        }
 
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
@@ -271,22 +267,21 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
         ) {
             Text(
                 "曲库",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = SaltTheme.textStyles.sub.copy(fontWeight = FontWeight.SemiBold),
                 color = SaltTheme.colors.subText,
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 "${library.size} 首",
-                fontSize = 11.sp,
-                color = SaltTheme.colors.subText.copy(alpha = 0.65f),
+                style = SaltTheme.textStyles.sub,
+                color = SaltTheme.colors.subText,
             )
             Spacer(Modifier.weight(1f))
             if (runtime.libraryFolder.isNotBlank()) {
                 Text(
                     runtime.libraryFolder.substringAfterLast('\\').ifBlank { runtime.libraryFolder },
-                    fontSize = 11.sp,
-                    color = SaltTheme.colors.subText.copy(alpha = 0.65f),
+                    style = SaltTheme.textStyles.sub,
+                    color = SaltTheme.colors.subText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.width(120.dp),
@@ -298,7 +293,7 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text(
                     "正在扫描曲库… 已发现 ${runtime.libraryProgress} 个文件",
-                    fontSize = 11.sp,
+                    style = SaltTheme.textStyles.sub,
                     color = SaltTheme.colors.subText,
                 )
                 Spacer(Modifier.height(6.dp))
@@ -307,17 +302,27 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
         }
 
         if (!runtime.libraryLoading && library.isEmpty()) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            RoundedColumn(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                paddingValues = PaddingValues(0.dp),
             ) {
-                Text("曲库还是空的", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SaltTheme.colors.text)
-                Text(
-                    "点击“导入文件夹”扫描整个音乐文件夹，或点击“打开文件”选择单个音频文件。支持 MP3、FLAC、M4A、OGG、WAV 等格式。",
-                    fontSize = 11.sp,
-                    lineHeight = 17.sp,
-                    color = SaltTheme.colors.subText,
-                )
+                ItemContainer {
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            "曲库还是空的",
+                            style = SaltTheme.textStyles.main.copy(fontWeight = FontWeight.SemiBold),
+                            color = SaltTheme.colors.text,
+                        )
+                        Text(
+                            "点击“导入文件夹”扫描整个音乐文件夹，或点击“打开文件”选择单个音频文件。支持 MP3、FLAC、M4A、OGG、WAV 等格式。",
+                            style = SaltTheme.textStyles.sub,
+                            color = SaltTheme.colors.subText,
+                        )
+                    }
+                }
             }
         }
 
@@ -328,8 +333,8 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
                 "修改只会写入你保存的音频文件",
-                fontSize = 10.sp,
-                color = SaltTheme.colors.subText.copy(alpha = 0.55f),
+                style = SaltTheme.textStyles.sub,
+                color = SaltTheme.colors.subText,
             )
         }
     }
@@ -338,44 +343,42 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
 @Composable
 private fun TrackRow(runtime: AppRuntime, track: LibraryTrack) {
     val selected = runtime.currentTrack?.path == track.path
-    val backgroundColor = if (selected) SaltTheme.colors.highlight.copy(alpha = 0.14f) else Color.Transparent
     Row(
-        Modifier.fillMaxWidth().clickable { runtime.select(track) }.background(backgroundColor)
+        Modifier.fillMaxWidth().clickable { runtime.select(track) }
+            .background(if (selected) SaltTheme.colors.highlight.copy(alpha = 0.14f) else SaltTheme.colors.subBackground)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
-            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp))
+            Modifier.size(34.dp).clip(SaltTheme.shapes.small)
                 .background(if (selected) SaltTheme.colors.highlight else SaltTheme.colors.stroke.copy(alpha = 0.35f)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 track.path.fileName.toString().substringAfterLast('.', "?").take(4).uppercase(),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (selected) Color.White else SaltTheme.colors.subText,
+                style = SaltTheme.textStyles.sub.copy(fontWeight = FontWeight.Bold),
+                color = if (selected) SaltTheme.colors.onHighlight else SaltTheme.colors.subText,
             )
         }
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,
-                fontSize = 13.5.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                style = SaltTheme.textStyles.main.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
                 color = SaltTheme.colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 track.artistText.ifBlank { track.fileName },
-                fontSize = 11.sp,
-                color = SaltTheme.colors.subText.copy(alpha = 0.72f),
+                style = SaltTheme.textStyles.sub,
+                color = SaltTheme.colors.subText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         track.query.durationMs?.let { duration ->
-            Text(formatTime(duration), fontSize = 11.sp, color = SaltTheme.colors.subText.copy(alpha = 0.6f))
+            Text(formatTime(duration), style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
         }
     }
 }
@@ -394,37 +397,48 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
             Modifier.width(580.dp).heightIn(max = 660.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("设置", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("设置", style = SaltTheme.textStyles.largeTitle, color = SaltTheme.colors.text)
 
-            Text("自动匹配歌词", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SaltTheme.colors.subText)
-            AutomaticReplacementPolicy.entries.forEach { option ->
-                DesktopCheck(policy == option, {
-                    policy = option
-                    settings.setAutomaticReplacementPolicy(option)
-                }, enabled = true, text = policyLabel(option))
+            SettingsGroup("自动匹配歌词") {
+                AutomaticReplacementPolicy.entries.forEach { option ->
+                    ItemCheck(policy == option, { checked ->
+                        if (checked) {
+                            policy = option
+                            settings.setAutomaticReplacementPolicy(option)
+                        }
+                    }, policyLabel(option))
+                }
             }
 
-            Text("歌词显示内容", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SaltTheme.colors.subText)
-            LyricsContentMode.entries.forEach { option ->
-                DesktopCheck(content == option, {
-                    content = option
-                    settings.setDefaultLyricsContent(option)
-                }, enabled = true, text = contentLabel(option))
+            SettingsGroup("歌词显示内容") {
+                LyricsContentMode.entries.forEach { option ->
+                    ItemCheck(content == option, { checked ->
+                        if (checked) {
+                            content = option
+                            settings.setDefaultLyricsContent(option)
+                        }
+                    }, contentLabel(option))
+                }
             }
 
-            Text("歌词优先级", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SaltTheme.colors.subText)
-            LyricsPriorityMode.entries.forEach { option ->
-                DesktopCheck(priority == option, {
-                    priority = option
-                    settings.setPriorityMode(option)
-                }, enabled = true, text = if (option == LyricsPriorityMode.TYPE_FIRST) "优先歌词类型（逐字优先）" else "优先歌词来源")
+            SettingsGroup("歌词优先级") {
+                LyricsPriorityMode.entries.forEach { option ->
+                    ItemCheck(priority == option, { checked ->
+                        if (checked) {
+                            priority = option
+                            settings.setPriorityMode(option)
+                        }
+                    }, if (option == LyricsPriorityMode.TYPE_FIRST) "优先歌词类型（逐字优先）" else "优先歌词来源")
+                }
             }
 
-            Text("歌词质量顺序", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SaltTheme.colors.subText)
-            DesktopField(value = qualities, onValueChange = { qualities = it }, modifier = Modifier.fillMaxWidth(), placeholder = "逐字, 逐行, 普通")
+            SettingsGroup("歌词质量顺序") {
+                ItemEdit(qualities, { qualities = it }, hint = "逐字, 逐行, 普通")
+            }
 
-            Text("歌词来源顺序", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SaltTheme.colors.subText)
-            DesktopField(value = sources, onValueChange = { sources = it }, modifier = Modifier.fillMaxWidth(), placeholder = "AMLL TTML DB, QQ音乐, …")
+            SettingsGroup("歌词来源顺序") {
+                ItemEdit(sources, { sources = it }, hint = "AMLL TTML DB, QQ音乐, …")
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(text = "保存顺序", onClick = {
@@ -443,18 +457,21 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
                     }
                 }, appearance = ButtonAppearance.Subtle, size = ControlSize.Small)
             }
-            message?.let { Text(it, fontSize = 12.sp, color = SaltTheme.colors.highlight) }
+            message?.let { Text(it, style = SaltTheme.textStyles.sub, color = SaltTheme.colors.highlight) }
 
-            Box(Modifier.fillMaxWidth().height(1.dp).background(SaltTheme.colors.stroke))
+            ItemDivider(Modifier.fillMaxWidth())
 
-            Text("曲库文件夹", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SaltTheme.colors.subText)
-            Text(
-                runtime.libraryFolder.ifBlank { "（尚未导入）" },
-                fontSize = 12.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = SaltTheme.colors.text,
-            )
+            SettingsGroup("曲库文件夹") {
+                ItemContainer {
+                    Text(
+                        runtime.libraryFolder.ifBlank { "（尚未导入）" },
+                        style = SaltTheme.textStyles.main,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = SaltTheme.colors.text,
+                    )
+                }
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(text = "更换曲库…", onClick = { runtime.chooseLibraryFolder() }, appearance = ButtonAppearance.Subtle, size = ControlSize.Small)
@@ -462,20 +479,29 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
                 Button(text = "重置教程", onClick = { runtime.resetTutorials() }, appearance = ButtonAppearance.Subtle, size = ControlSize.Small)
             }
 
-            DesktopCheck(runtime.darkTheme, { runtime.toggleTheme() }, enabled = true, text = "深色主题")
+            RoundedColumn(Modifier.fillMaxWidth(), paddingValues = PaddingValues(0.dp)) {
+                ItemSwitcher(runtime.darkTheme, { runtime.applyDarkTheme(it) }, "深色主题")
+            }
 
-            Box(Modifier.fillMaxWidth().height(1.dp).background(SaltTheme.colors.stroke))
+            ItemDivider(Modifier.fillMaxWidth())
             Text(
                 "SPW Lyrics · 独立音乐标签编辑器。不包含音乐播放功能，所有修改由你手动保存并写入音频文件。",
-                fontSize = 11.sp,
-                lineHeight = 17.sp,
-                color = SaltTheme.colors.subText.copy(alpha = 0.8f),
+                style = SaltTheme.textStyles.sub,
+                color = SaltTheme.colors.subText,
             )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Button(text = "关闭", onClick = onDismiss, appearance = ButtonAppearance.Filled)
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
+        RoundedColumn(Modifier.fillMaxWidth(), paddingValues = PaddingValues(0.dp), content = content)
     }
 }
 
@@ -508,12 +534,11 @@ private fun BoxScope.ToastHost(runtime: AppRuntime) {
         delay(3_500)
         runtime.dismissToast()
     }
-    Box(
-        Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)
-            .clip(RoundedCornerShape(12.dp)).background(SaltTheme.colors.popup)
-            .border(1.dp, SaltTheme.colors.stroke, RoundedCornerShape(12.dp))
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+    Card(
+        Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
     ) {
-        Text(toast, fontSize = 13.sp, color = SaltTheme.colors.text)
+        Box(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
+            Text(toast, style = SaltTheme.textStyles.main, color = SaltTheme.colors.text)
+        }
     }
 }

@@ -3,6 +3,7 @@ package dev.spwlyrics.desktop
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -31,6 +32,7 @@ fun main() {
             Window(
                 onCloseRequest = ::exitApplication,
                 title = "SPW Lyrics - 音乐标签编辑器",
+                icon = painterResource("app-icon.png"),
                 state = rememberWindowState(
                     size = DpSize(1280.dp, 840.dp),
                     position = WindowPosition(Alignment.Center),
