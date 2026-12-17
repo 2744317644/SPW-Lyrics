@@ -10,12 +10,12 @@ import androidx.compose.ui.text.FontHinting
 import androidx.compose.ui.text.FontRasterizationSettings
 import androidx.compose.ui.text.FontSmoothing
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.text.PlatformParagraphStyle
 import androidx.compose.ui.text.PlatformSpanStyle
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -30,6 +30,7 @@ import dev.spwlyrics.desktop.ui.MainScreen
 import java.awt.Component
 import java.awt.Container
 import java.awt.Dimension
+import kotlin.math.roundToInt
 import org.jetbrains.skia.PixelGeometry
 import org.jetbrains.skiko.SkiaLayer
 
@@ -48,19 +49,20 @@ fun main() {
         val configs = remember(dark) { SaltConfigs.default(isDarkTheme = dark) }
         SaltTheme(configs = configs) {
             val baselineStyles = SaltTheme.textStyles
-            SaltTheme(
-                configs = configs,
-                textStyles = remember(baselineStyles) { baselineStyles.withCrispText() },
+            Window(
+                onCloseRequest = ::exitApplication,
+                title = "SPW Lyrics - 音乐标签编辑器",
+                icon = painterResource("app-icon.png"),
+                state = rememberWindowState(
+                    size = DpSize(1280.dp, 840.dp),
+                    position = WindowPosition(Alignment.Center),
+                ),
             ) {
-                Window(
-                    onCloseRequest = ::exitApplication,
-                    title = "SPW Lyrics - 音乐标签编辑器",
-                    icon = painterResource("app-icon.png"),
-                    state = rememberWindowState(
-                        size = DpSize(1280.dp, 840.dp),
-                        position = WindowPosition(Alignment.Center),
-                    ),
-                ) {
+                val density = LocalDensity.current
+                val textStyles = remember(baselineStyles, density.density) {
+                    baselineStyles.withCrispText(density)
+                }
+                SaltTheme(configs = configs, textStyles = textStyles) {
                     DisposableEffect(Unit) {
                         window.minimumSize = Dimension(960, 640)
                         applyLcdPixelGeometry(window)
@@ -111,21 +113,21 @@ private fun crispPlatformStyle(): PlatformTextStyle = PlatformTextStyle(
     ),
 )
 
-private fun SaltTextStyles.withCrispText(): SaltTextStyles {
+private fun SaltTextStyles.withCrispText(density: Density): SaltTextStyles {
     val style = crispPlatformStyle()
-    val font = misansFontFamily()
+    // Windows 自带的 Microsoft YaHei UI 带完整 TrueType 微调指令，
+    // 在 125%/150% 等非整数缩放下比缺少微调指令的 MiSans 更清晰。
+    val font = FontFamily("Microsoft YaHei UI")
+    fun TextStyle.crisp(): TextStyle {
+        val snappedSize = with(density) {
+            fontSize.toPx().roundToInt().coerceAtLeast(1).toSp()
+        }
+        return copy(fontFamily = font, platformStyle = style, fontSize = snappedSize)
+    }
     return SaltTextStyles(
-        main = main.copy(fontFamily = font, platformStyle = style),
-        sub = sub.copy(fontFamily = font, platformStyle = style),
-        paragraph = paragraph.copy(fontFamily = font, platformStyle = style),
-        largeTitle = largeTitle.copy(fontFamily = font, platformStyle = style),
+        main = main.crisp(),
+        sub = sub.crisp(),
+        paragraph = paragraph.crisp(),
+        largeTitle = largeTitle.crisp(),
     )
 }
-
-private fun misansFontFamily(): FontFamily = FontFamily(
-    Font(
-        resource = "fonts/MiSans-Regular.ttf",
-        weight = FontWeight.Normal,
-        style = FontStyle.Normal,
-    ),
-)

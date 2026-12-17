@@ -18,7 +18,8 @@ SPW Lyrics 原本是 [SPW](https://github.com/Moriafly/SPW) 的歌词插件。�
   歌词文件导入。
 - **元数据与封面**：在线匹配歌曲信息与封面并导入。
 - **批量处理**：缓存歌词、批量写入所选音频的歌词/标签/封面、重试失败项、刷新音乐库。
-- **界面**：默认浅色主题（可切换深色），Salt UI 组件，内置 MiSans 界面字体，设置与教程重置。
+- **界面**：默认浅色主题（可切换深色），Salt UI 组件，界面字体使用 Windows 系统
+  Microsoft YaHei UI，设置与教程重置。
 
 > 本应用不提供音频播放、逐字/逐行打轴和自动对齐功能，也不再作为 SPW 插件运行。
 
@@ -107,5 +108,4 @@ packaging/windows/           # 单文件 exe 启动器、清单与打包脚本
 
 核心代码来自
 [GaBoron/SPW-Lyrics](https://github.com/GaBoron/SPW-Lyrics)，SPW 与 Salt UI 的相关权利
-归其原作者所有。界面字体 MiSans 由 Xiaomi 提供，遵循
-[MiSans 字体知识产权许可协议](https://hyperos.mi.com/font/zh/download/)。
+归其原作者所有。界面字体为 Windows 系统自带的 Microsoft YaHei UI。

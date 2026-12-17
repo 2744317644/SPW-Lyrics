@@ -17,10 +17,6 @@ SPW Lyrics 自有内容采用 [MIT 许可证](LICENSE)。下列代码、依赖�
 
 [Apache License 2.0 原文](licenses/Apache-2.0.txt)和 [kotlinx.serialization 的 NOTICE](licenses/kotlinx-serialization-NOTICE.txt)随包提供。各依赖 JAR 保留上游已包含的声明。OpenCC4J 的字典包含 [OpenCC](https://github.com/BYVoid/OpenCC) 的原始数据，适用同一 Apache 许可证。
 
-## 界面字体
-
-界面内置 [MiSans](https://hyperos.mi.com/font/zh/) Regular（`fonts/MiSans-Regular.ttf`），版权归 Xiaomi Inc. 所有，适用 [MiSans 字体知识产权许可协议](https://hyperos.mi.com/font/zh/download/)。SPW Lyrics 在软件中注明使用了 MiSans 字体。
-
 Jaudiotagger 以未经修改的独立 JAR 发行。可获取 [v3.0.1 源码和构建文件](https://bitbucket.org/ijabz/jaudiotagger/src/v3.0.1/)及 [Maven Central 对应版本的源码 JAR](https://repo.maven.apache.org/maven2/net/jthink/jaudiotagger/3.0.1/jaudiotagger-3.0.1-sources.jar)。可在停用插件后，替换安装包中的该 JAR，再将重新打包的 `.spmod` 导入 SPW。替换版本需与插件使用的接口兼容。
 
 ## 内置音频解码器
