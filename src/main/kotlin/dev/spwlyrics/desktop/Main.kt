@@ -9,6 +9,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.FontHinting
 import androidx.compose.ui.text.FontRasterizationSettings
 import androidx.compose.ui.text.FontSmoothing
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.text.PlatformParagraphStyle
 import androidx.compose.ui.text.PlatformSpanStyle
 import androidx.compose.ui.text.PlatformTextStyle
@@ -109,10 +113,19 @@ private fun crispPlatformStyle(): PlatformTextStyle = PlatformTextStyle(
 
 private fun SaltTextStyles.withCrispText(): SaltTextStyles {
     val style = crispPlatformStyle()
+    val font = misansFontFamily()
     return SaltTextStyles(
-        main = main.copy(platformStyle = style),
-        sub = sub.copy(platformStyle = style),
-        paragraph = paragraph.copy(platformStyle = style),
-        largeTitle = largeTitle.copy(platformStyle = style),
+        main = main.copy(fontFamily = font, platformStyle = style),
+        sub = sub.copy(fontFamily = font, platformStyle = style),
+        paragraph = paragraph.copy(fontFamily = font, platformStyle = style),
+        largeTitle = largeTitle.copy(fontFamily = font, platformStyle = style),
     )
 }
+
+private fun misansFontFamily(): FontFamily = FontFamily(
+    Font(
+        resource = "fonts/MiSans-Regular.ttf",
+        weight = FontWeight.Normal,
+        style = FontStyle.Normal,
+    ),
+)

@@ -489,6 +489,11 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
                 style = SaltTheme.textStyles.sub,
                 color = SaltTheme.colors.subText,
             )
+            Text(
+                "界面字体使用 MiSans（© Xiaomi），遵循 MiSans 字体知识产权许可协议。",
+                style = SaltTheme.textStyles.sub,
+                color = SaltTheme.colors.subText,
+            )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Button(text = "关闭", onClick = onDismiss, appearance = ButtonAppearance.Filled)
