@@ -25,6 +25,24 @@ dependencies {
     implementation("net.jthink:jaudiotagger:3.0.1")
 }
 
+tasks.register<JavaExec>("verifyStandalone") {
+    group = "verification"
+    description = "Run standalone tag/lyrics/batch verification against temporary audio files"
+    dependsOn(tasks.named("testClasses"))
+    mainClass.set("dev.spwlyrics.verify.StandaloneVerificationKt")
+    classpath = sourceSets.test.get().runtimeClasspath
+    jvmArgs("-Djava.awt.headless=true")
+}
+
+tasks.register<JavaExec>("verifyOnline") {
+    group = "verification"
+    description = "Verify online QQ lyric search, metadata and cover import against the live API"
+    dependsOn(tasks.named("testClasses"))
+    mainClass.set("dev.spwlyrics.verify.OnlineVerificationKt")
+    classpath = sourceSets.test.get().runtimeClasspath
+    jvmArgs("-Djava.awt.headless=true")
+}
+
 compose.desktop {
     application {
         mainClass = "dev.spwlyrics.desktop.MainKt"
