@@ -1,16 +1,8 @@
 package dev.spwlyrics.desktop
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -48,29 +40,8 @@ fun main() {
                     window.minimumSize = Dimension(960, 640)
                     onDispose { }
                 }
-                DevicePixelContent { MainScreen(runtime) }
+                MainScreen(runtime)
             }
-        }
-    }
-}
-
-/**
- * Skiko derives its scale from the monitor while the JVM already reports AWT coordinates in
- * device pixels, so Compose paints larger than the window and clips the right/bottom edges on
- * scaled displays. Undo the duplicated scale so every edge stays inside the window.
- */
-@Composable
-internal fun DevicePixelContent(content: @Composable () -> Unit) {
-    val density = LocalDensity.current.density
-    val factor = if (density > 0f) 1f / density else 1f
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clipToBounds()
-                .graphicsLayer(scaleX = factor, scaleY = factor, transformOrigin = TransformOrigin(0f, 0f)),
-        ) {
-            content()
         }
     }
 }
