@@ -99,7 +99,10 @@ internal fun MainScreen(runtime: AppRuntime) {
         }
     }
 
-    Surface(Modifier.fillMaxSize()) {
+    // Salt's Surface is only a semantics/structure wrapper and does not paint a background.
+    // Salt's dark subBackground is translucent white, so without this opaque base the window's
+    // white default background shows through and makes the whole dark theme look washed out.
+    Surface(Modifier.fillMaxSize().background(SaltTheme.colors.background)) {
         Row(Modifier.fillMaxSize()) {
             Sidebar(runtime, Modifier.width(304.dp).fillMaxHeight())
             Box(Modifier.width(1.dp).fillMaxHeight().background(SaltTheme.colors.stroke))
