@@ -158,12 +158,6 @@ private fun TopBar(runtime: AppRuntime, onOpenSettings: () -> Unit) {
             )
         }
         Button(
-            text = if (runtime.darkTheme) "浅色主题" else "深色主题",
-            onClick = { runtime.toggleTheme() },
-            appearance = ButtonAppearance.Subtle,
-            size = ControlSize.Small,
-        )
-        Button(
             text = "设置",
             onClick = onOpenSettings,
             appearance = ButtonAppearance.Subtle,
@@ -503,9 +497,16 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
                 Button(text = "重置教程", onClick = { runtime.resetTutorials() }, appearance = ButtonAppearance.Subtle, size = ControlSize.Small)
             }
 
-            RoundedColumn(Modifier.fillMaxWidth(), paddingValues = PaddingValues(0.dp)) {
+            ItemDivider(Modifier.fillMaxWidth())
+
+            SettingsGroup("外观") {
                 ItemSwitcher(runtime.darkTheme, { runtime.applyDarkTheme(it) }, "深色主题")
             }
+            Text(
+                "切换后立即生效：界面配色与窗口标题栏同步变化。",
+                style = SaltTheme.textStyles.sub,
+                color = SaltTheme.colors.subText,
+            )
 
             ItemDivider(Modifier.fillMaxWidth())
             Text(
