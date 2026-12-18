@@ -53,7 +53,10 @@ private fun MetadataTutorialPage(session: LyricsWorkspaceSession) {
         available = session.page == LyricsToolPage.METADATA && !state.busy && state.onlineImport == null && state.pendingWrite == null && state.pendingDiscard == null,
         createDemo = ::MetadataTutorialDemo) { step, demo ->
         key(demo) {
-            LyricsViewport(Modifier.fillMaxSize()) {
+            // The metadata page has tall fixed chrome (file actions, tabs, footer); at the
+            // 960x640dp minimum window it needs a scrollable page height that still leaves the
+            // lyrics card room for its line list and properties instead of squeezing both.
+            LyricsViewport(Modifier.fillMaxSize(), shortThreshold = 620.dp, minContentHeight = 760.dp) {
                 val editor = if (step == MetadataTutorialStep.ONLINE_PREVIEW) demo?.importingEditor else demo?.editor
                 MetadataEditorContent(editor ?: session.metadata, demo?.timing ?: session.timing,
                     session.lyricsView, session::selectLyricsView, step)

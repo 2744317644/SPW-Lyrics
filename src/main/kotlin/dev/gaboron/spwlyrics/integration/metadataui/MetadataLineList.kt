@@ -1,8 +1,12 @@
+@file:OptIn(com.moriafly.salt.ui.UnstableSaltUiApi::class)
+
 package dev.gaboron.spwlyrics.integration.metadataui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
@@ -34,6 +38,7 @@ import dev.gaboron.spwlyrics.domain.LyricVocalPart
 import dev.gaboron.spwlyrics.integration.workspace.*
 import dev.gaboron.spwlyrics.integration.composeui.DesktopGlyph
 import dev.gaboron.spwlyrics.integration.composeui.DesktopIcon
+import dev.gaboron.spwlyrics.integration.composeui.crispDp
 
 private val lineListPadding = 4.dp
 private val lineDragHandleWidth = 28.dp
@@ -59,28 +64,35 @@ internal fun MetadataLineList(controller: MetadataEditorController, modifier: Mo
             items(rows, key = { it.id }) { original ->
                 val line = state.line(original.id) ?: original
                 val moving = reorder.draggingId == line.id || reorder.settlingId == line.id
+                val fill by animateColorAsState(
+                    if (line.id in state.selectedLineIds) SaltTheme.colors.highlight.copy(alpha = .12f) else Color.Transparent,
+                    tween(160), label = "line selection",
+                )
                 Column(Modifier.fillMaxWidth()
                     .animateItem(fadeInSpec = null, fadeOutSpec = null,
                         placementSpec = if (moving) null else spring(stiffness = 650f, dampingRatio = 1f))
                     .zIndex(if (moving) 1f else 0f)
                     .graphicsLayer { translationY = reorder.offset(line.id) }) {
-                    Row(Modifier.fillMaxWidth()
-                        .background(if (moving) SaltTheme.colors.subBackground else Color.Transparent, shape)
-                        .lyricsSelection(line.id in state.selectedLineIds)
-                        .border(1.dp, if (moving) SaltTheme.colors.highlight.copy(alpha = .3f) else Color.Transparent, shape)
-                        .clickable(enabled = !state.busy && !reorder.active) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = !state.busy && !reorder.active) {
                             focus.requestFocus()
                             controller.selectLine(line.id, window.keyboardModifiers.isCtrlPressed, window.keyboardModifiers.isShiftPressed)
-                        }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(lineDragHandleWidth).height(48.dp)
-                            .semantics { contentDescription = "拖动调整歌词顺序" }, contentAlignment = Alignment.Center) {
-                            DesktopIcon(DesktopGlyph.Drag, SaltTheme.colors.subText, Modifier.size(15.dp))
-                        }
-                        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("${state.lineNumbers[line.id]}  ${line.start.ifBlank { "未定时" }}", color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
-                            Text(state.lineText(line.id), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(lyricVoiceLabel(state.vocalPart(line) == LyricVocalPart.DUET, line.background),
-                                color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
+                        },
+                        shape = shape,
+                        color = if (moving) SaltTheme.colors.subBackground else fill,
+                        border = if (moving) BorderStroke(crispDp(1.dp), SaltTheme.colors.highlight.copy(alpha = .3f)) else null,
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(lineDragHandleWidth).height(48.dp)
+                                .semantics { contentDescription = "拖动调整歌词顺序" }, contentAlignment = Alignment.Center) {
+                                DesktopIcon(DesktopGlyph.Drag, SaltTheme.colors.subText, Modifier.size(16.dp))
+                            }
+                            Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("${state.lineNumbers[line.id]}  ${line.start.ifBlank { "未定时" }}", color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
+                                Text(state.lineText(line.id), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(lyricVoiceLabel(state.vocalPart(line) == LyricVocalPart.DUET, line.background),
+                                    color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
+                            }
                         }
                     }
                     LyricsListDivider()

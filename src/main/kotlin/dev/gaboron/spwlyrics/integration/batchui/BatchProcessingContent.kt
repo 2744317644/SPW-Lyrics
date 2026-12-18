@@ -63,13 +63,15 @@ internal fun BatchProcessingContent(controller: BatchProcessingActions, editor: 
             DesktopButton("刷新音乐库", controller::refresh, Modifier.tutorialTarget(BatchTutorialTarget.REFRESH), enabled = editable, glyph = DesktopGlyph.Refresh)
         }
         BatchProgressPanel(state, summary, Modifier.fillMaxWidth().tutorialTarget(BatchTutorialTarget.PROGRESS))
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("已选 ${summary.selected} / ${state.snapshot.items.size} 首", Modifier.padding(vertical = 8.dp), color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("已选 ${summary.selected} / ${state.snapshot.items.size} 首", Modifier.padding(vertical = 8.dp), color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
+                DesktopButton("全选", { controller.selectAll(true) }, enabled = state.editable && state.keys.isNotEmpty())
+                DesktopButton("取消全选", { controller.selectAll(false) }, enabled = state.editable && state.keys.isNotEmpty())
+            }
             Box(Modifier.tutorialTarget(BatchTutorialTarget.REPROCESS)) {
                 DesktopCheck(state.includeCached, { controller.includeCached(!state.includeCached) }, state.editable, "重新处理已有缓存")
             }
-            DesktopButton("全选", { controller.selectAll(true) }, enabled = state.editable && state.keys.isNotEmpty())
-            DesktopButton("取消全选", { controller.selectAll(false) }, enabled = state.editable && state.keys.isNotEmpty())
         }
         LyricsStatus(state.message, state.error)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {

@@ -28,14 +28,16 @@ internal fun BatchMetadataOptionsContent(count: Int, dismiss: () -> Unit, start:
             LyricsMenu(if (options.fillMissing) "仅补充空数据" else "覆盖所选数据", listOf(true, false), options.fillMissing,
                 { if (it) "仅补充空数据" else "覆盖所选数据" }, { options = options.copy(fillMissing = it) })
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             AudioMetadataField.entries.forEach { field ->
-                DesktopCheck(field in options.fields, {
-                    options = options.copy(fields = if (field in options.fields) options.fields - field else options.fields + field)
-                }, true, field.label)
+                Box(Modifier.width(244.dp)) {
+                    DesktopCheck(field in options.fields, {
+                        options = options.copy(fields = if (field in options.fields) options.fields - field else options.fields + field)
+                    }, true, field.label)
+                }
             }
-            DesktopCheck(options.cover, { options = options.copy(cover = !options.cover) }, true, "封面")
-            DesktopCheck(options.lyrics, { options = options.copy(lyrics = !options.lyrics) }, true, "内嵌歌词（TTML）")
+            Box(Modifier.width(244.dp)) { DesktopCheck(options.cover, { options = options.copy(cover = !options.cover) }, true, "封面") }
+            Box(Modifier.width(244.dp)) { DesktopCheck(options.lyrics, { options = options.copy(lyrics = !options.lyrics) }, true, "内嵌歌词（TTML）") }
         }
         LyricsStatus(if (options.fillMissing) "只补充歌曲中为空的数据，保留已有内容。来源未提供的字段不会清空。"
             else "仅覆盖勾选的数据，其他标签保留。来源未提供的字段不会清空。")

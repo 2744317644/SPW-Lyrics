@@ -28,7 +28,7 @@ internal fun MetadataLyricLineEditor(controller: MetadataEditorController, modif
     Box(modifier.tutorialTarget(MetadataTutorialTarget.LINE)) {
         Column(Modifier.fillMaxSize().padding(end = 12.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(if (line != null) "第 ${state.lineNumbers[line.id]} 句" else "已选 $count 句",
-                fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                fontSize = crispSp(14f), fontWeight = FontWeight.SemiBold)
             MetadataLineVoice(controller, enabled)
             AnimatedVisibility(count > 1, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 MetadataSelectedTiming(controller, enabled)
@@ -36,18 +36,18 @@ internal fun MetadataLyricLineEditor(controller: MetadataEditorController, modif
             if (line != null) {
                 MetadataLineTiming(line, controller, enabled)
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("歌词正文", fontSize = 12.sp, color = DesktopColors.Muted)
+                    Text("歌词正文", fontSize = crispSp(12f), color = DesktopColors.Muted)
                     MetadataTextArea(controller.state.lineText(line.id), { value -> controller.editLine { it.copy(text = value, words = emptyList()) } }, Modifier.fillMaxWidth().height(62.dp),
                         enabled = enabled, placeholder = "输入这一句歌词")
-                    if (line.words.isNotEmpty()) Text("替换整句正文会清除本句逐字时间；下方逐字编辑可保留时间。", fontSize = 10.sp, color = DesktopColors.Muted)
+                    if (line.words.isNotEmpty()) Text("替换整句正文会清除本句逐字时间；下方逐字编辑可保留时间。", fontSize = crispSp(10f), color = DesktopColors.Muted)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("翻译", fontSize = 12.sp, color = DesktopColors.Muted)
+                    Text("翻译", fontSize = crispSp(12f), color = DesktopColors.Muted)
                     MetadataTextArea(line.translation, { value -> controller.editLine { it.copy(translation = value) } },
                         Modifier.fillMaxWidth().height(64.dp), enabled = enabled, placeholder = "添加翻译")
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("音译", fontSize = 12.sp, color = DesktopColors.Muted)
+                    Text("音译", fontSize = crispSp(12f), color = DesktopColors.Muted)
                     MetadataTextArea(line.romanization, { value -> controller.editLine { it.copy(romanization = value) } },
                         Modifier.fillMaxWidth().height(64.dp), enabled = enabled, placeholder = "添加音译")
                 }

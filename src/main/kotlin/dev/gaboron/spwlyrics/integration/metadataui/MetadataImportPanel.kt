@@ -34,7 +34,7 @@ internal fun MetadataImportPanel(controller: MetadataEditorController, pending: 
                 val target = if (field == AudioMetadataField.YEAR) Modifier.tutorialTarget(MetadataTutorialTarget.IMPORT_PREVIEW) else Modifier
                 Column(target, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     DesktopCheck(field in pending.selected, { controller.selectImport(field, field !in pending.selected) }, enabled, field.label)
-                    Text(value, Modifier.padding(start = 28.dp), color = SaltTheme.colors.text)
+                    Text(value, Modifier.padding(start = 48.dp), color = SaltTheme.colors.text)
                 }
             }
             if (pending.fields.values.none(String::isNotBlank)) LyricsStatus("此来源没有可导入的歌曲标签。")
@@ -53,7 +53,7 @@ internal fun MetadataImportPanel(controller: MetadataEditorController, pending: 
                 if (document != null) {
                     val options = remember(document) { document.availableParts() - LyricsPart.ORIGINAL }
                     if (options.isNotEmpty()) {
-                        FlowRow(Modifier.padding(start = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             for (part in options) {
                                 val checked = part in pending.lyricsParts
                                 DesktopCheck(checked, { controller.selectLyricsPart(part, !checked) },

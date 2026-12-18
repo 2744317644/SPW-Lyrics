@@ -44,8 +44,8 @@ internal fun TimingWordGrid(controller: LyricsTimingController, playing: Playing
                 val selection by animateFloatAsState(if (selected) .13f else 0f, tween(if (selected) 24 else 100), label = "selected line")
                 val activity by animateFloatAsState(if (active) .035f else 0f, tween(if (active) 20 else 90), label = "playing line")
                 val fill = SaltTheme.colors.highlight.copy(alpha = maxOf(selection, activity))
-                RoundedColumn(Modifier.fillMaxWidth().animateItem(), paddingValues = PaddingValues(0.dp)) {
-                    Row(Modifier.fillMaxWidth().background(fill).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                RoundedColumn(Modifier.fillMaxWidth().animateItem(), paddingValues = PaddingValues(0.dp), color = fill) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text((row + 1).toString(), Modifier.width(40.dp).padding(start = 12.dp),
                             style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
                         TimingWordRow(line, state, target, playing, { controller.choose(it); focus() }, Modifier.weight(1f))

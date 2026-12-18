@@ -23,6 +23,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
     implementation("com.github.houbb:opencc4j:1.14.0")
     implementation("net.jthink:jaudiotagger:3.0.1")
+    implementation("net.java.dev.jna:jna:5.18.1")
 }
 
 tasks.register<JavaExec>("verifyStandalone") {

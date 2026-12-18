@@ -13,7 +13,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,10 +37,14 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.moriafly.salt.ui.Card
 import com.moriafly.salt.ui.SaltTheme
 import com.moriafly.salt.ui.Text
 import dev.gaboron.spwlyrics.integration.SponsorLink
 import dev.gaboron.spwlyrics.integration.composeui.DesktopButton
+import dev.gaboron.spwlyrics.integration.composeui.DesktopLinearProgressIndicator
+import dev.gaboron.spwlyrics.integration.composeui.crispSp
+import dev.gaboron.spwlyrics.integration.composeui.crispDp
 import com.moriafly.salt.ui.UnstableSaltUiApi
 import com.moriafly.salt.ui.material.subMaterial
 import kotlinx.coroutines.delay
@@ -161,18 +164,20 @@ private fun <S : TutorialStep> TutorialOverlay(controller: TutorialController<S>
         }
         val bubbleOffset = position.value
         val shape = remember(corners, target, bubbleOffset) { TutorialBubbleShape(corners, target.translate(-bubbleOffset)) }
-        val bounds = Modifier.clip(shape)
-        val surface = bounds.subMaterial(fallback = SaltTheme.colors.popup)
         Canvas(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
             drawTutorialSpotlight(target, accent)
         }
-        Column(Modifier.offset { IntOffset(bubbleOffset.x.toInt(), bubbleOffset.y.toInt()) }
-            .graphicsLayer { alpha = if (positioned) 1f else 0f }
-            .onSizeChanged { bubbleSize = it }.shadow(12.dp, shape).then(surface)
-            .border(1.dp, accent.copy(alpha = .35f), shape)
-            .animateContentSize(spring(dampingRatio = 1f, stiffness = 420f), alignment = Alignment.TopStart)
-            .width(minOf(464.dp, maxWidth - 24.dp)).heightIn(max = maxHeight * .8f).padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            modifier = Modifier.offset { IntOffset(bubbleOffset.x.toInt(), bubbleOffset.y.toInt()) }
+                .graphicsLayer { alpha = if (positioned) 1f else 0f }
+                .onSizeChanged { bubbleSize = it }.shadow(12.dp, shape)
+                .animateContentSize(spring(dampingRatio = 1f, stiffness = 420f), alignment = Alignment.TopStart)
+                .width(minOf(464.dp, maxWidth - 24.dp)).heightIn(max = maxHeight * .8f),
+            shape = shape,
+            color = SaltTheme.colors.popup,
+            border = BorderStroke(crispDp(1.dp), accent.copy(alpha = .35f)),
+        ) {
+            Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("虚拟数据演示", color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
@@ -180,14 +185,14 @@ private fun <S : TutorialStep> TutorialOverlay(controller: TutorialController<S>
                     Text("${index + 1} / ${controller.steps.size}", color = accent)
                 }
             }
-            LinearProgressIndicator(progress,
-                Modifier.fillMaxWidth().height(3.dp), color = accent, backgroundColor = accent.copy(alpha = .15f))
+            DesktopLinearProgressIndicator(progress, Modifier.fillMaxWidth(), color = accent,
+                trackColor = accent.copy(alpha = .15f), height = 3.dp)
             Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)
                 .semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TutorialPageText(controller.index, "tutorial explanation") { index ->
                     val step = controller.steps[index]
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(step.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(step.title, fontSize = crispSp(18f), fontWeight = FontWeight.SemiBold)
                         Text(step.detail)
                         if (index == controller.steps.lastIndex && controller.showSponsorship) {
                             Text("如果 SPW Lyrics 对你有帮助，欢迎通过爱发电赞助支持。", color = SaltTheme.colors.subText)
@@ -211,6 +216,7 @@ private fun <S : TutorialStep> TutorialOverlay(controller: TutorialController<S>
                     controller::next, primary = true)
             }
             Text("← / → 切换，Enter 下一步，Esc 跳过", color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
+            }
         }
     }
 }

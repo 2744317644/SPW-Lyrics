@@ -49,10 +49,3 @@ internal fun <T> LyricsLayoutTransition(value: T, modifier: Modifier = Modifier,
         }, content = { content(it) })
 }
 
-@Composable
-internal fun Modifier.lyricsSelection(selected: Boolean): Modifier {
-    val color by animateColorAsState(if (selected) SaltTheme.colors.highlight.copy(alpha = .12f) else Color.Transparent,
-        tween(160), label = "lyrics selection")
-    val shape = SaltTheme.shapes.medium
-    return background(color, shape).clip(shape)
-}

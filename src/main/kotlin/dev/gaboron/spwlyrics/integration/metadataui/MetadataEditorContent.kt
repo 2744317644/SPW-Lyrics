@@ -53,7 +53,14 @@ internal fun MetadataEditorContent(controller: MetadataEditorController, timing:
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val wide = maxWidth >= 1000.dp
+            // Split layout (metadata column + lyrics panel) is the default presentation: the
+            // metadata column is ~30% of this area and the lyrics panel takes the rest. The old
+            // 1000.dp breakpoint only matched maximised windows; at 1280dp the editor area is ~871dp
+            // and fell back to the tabbed single column. 700.dp keeps the split from the default
+            // window size upward; only genuinely narrow windows (below ~1109dp window width, e.g.
+            // the 960dp minimum) keep the simplified tabbed fallback.
+            val wide = maxWidth >= 700.dp
+            val sidebarWidth = (maxWidth * 0.30f).coerceIn(240.dp, 300.dp)
             val importWidth = (maxWidth - 24.dp) / 2
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(paneGap)) {
                 AnimatedVisibility(!wide && !focused, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -64,7 +71,7 @@ internal fun MetadataEditorContent(controller: MetadataEditorController, timing:
                     AnimatedVisibility(wide && !focused, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
                         Row {
                             MetadataSidebar(controller, metadataExpanded || tutorial?.fields == true, { metadataExpanded = it }, Modifier.fillMaxHeight(),
-                                importWidth = if (importing) importWidth else null)
+                                importWidth = if (importing) importWidth else null, expandedWidth = sidebarWidth)
                             Spacer(Modifier.width(24.dp))
                         }
                     }

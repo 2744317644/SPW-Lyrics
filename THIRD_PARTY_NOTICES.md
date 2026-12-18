@@ -33,6 +33,7 @@ Jaudiotagger 以未经修改的独立 JAR 发行。可获取 [v3.0.1 源码和�
 | [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690) | 用北美英语发音核对音节数，生成打轴词表 `classes/syllables/en-us.txt.gz`。 | [CMU 版权和许可证](licenses/cmudict.txt) |
 | [Moby Hyphenation List](https://www.gutenberg.org/ebooks/3204)（Grady Ward） | 提供词表中原拼写的候选边界。生成脚本固定使用 [Moby 镜像的指定修订](https://github.com/Hyneman/moby-project/tree/672f6bdca054c42d375f065ffee87e8ceba0c242/moby/mhyph)。 | 作者将数据置于公有领域 |
 | [pinyin-data](https://github.com/mozillazg/pinyin-data)（取自 [pypinyin 0.55.0](https://github.com/mozillazg/python-pinyin/tree/v0.55.0) 的 `pinyin_dict.json`） | 取首选读音、去除声调，按拼音分组生成 `classes/syllables/zh-cn.txt`，供普通话逐字对齐。 | [MIT](licenses/auto-generation/pinyin-MIT.txt) |
+| [Lucide](https://lucide.dev/)（lucide-static v1.94.0） | `DesktopIcon.kt` 中 13 个界面图标的路径数据改写为 Compose ImageVector。 | [ISC](licenses/lucide-ISC.txt) |
 
 ## 协议、工作流与运行环境
 

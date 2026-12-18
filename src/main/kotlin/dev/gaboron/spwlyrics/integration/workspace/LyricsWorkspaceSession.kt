@@ -68,7 +68,10 @@ internal class LyricsWorkspaceSession(
         if (!initialized.add(value)) return
         when (value) {
             LyricsToolPage.SEARCH -> Unit
-            LyricsToolPage.BATCH -> if (!batchTutorial.active) batch.load()
+            // Always load the queue: the tutorial overlay waits for !batch.state.busy before it
+            // can show, so gating this call on the tutorial's "active" flag deadlocked new users
+            // at the initial loading state and left the batch controls disabled.
+            LyricsToolPage.BATCH -> batch.load()
             LyricsToolPage.METADATA -> if (!metadataTutorial.active && metadata.state.loaded == null && !metadata.state.busy) metadata.current()
         }
     }

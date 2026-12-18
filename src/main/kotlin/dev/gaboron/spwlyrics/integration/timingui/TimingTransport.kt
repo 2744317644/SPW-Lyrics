@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import com.moriafly.salt.ui.*
 import dev.gaboron.spwlyrics.codec.LyricEditTime
 import dev.gaboron.spwlyrics.integration.composeui.DesktopButton
+import dev.gaboron.spwlyrics.integration.composeui.crispTextUnit
 import dev.gaboron.spwlyrics.integration.workspace.LyricsLayoutTransition
 import dev.gaboron.spwlyrics.integration.workspace.LyricsMenu
 import java.util.Locale
@@ -31,7 +32,7 @@ internal fun TimingTransport(controller: LyricsTimingController) {
                 }
                 val position: @Composable () -> Unit = {
                     Text("${LyricEditTime.format(snapshot?.positionMs ?: 0)} / ${LyricEditTime.format(snapshot?.durationMs ?: 0)}",
-                        style = SaltTheme.textStyles.sub.copy(fontFamily = FontFamily.Monospace), maxLines = 1)
+                        style = SaltTheme.textStyles.sub.copy(fontFamily = FontFamily.Monospace, fontSize = crispTextUnit(SaltTheme.textStyles.sub.fontSize)), maxLines = 1)
                 }
                 val speed: @Composable () -> Unit = {
                     val rate = snapshot?.rate ?: 1f

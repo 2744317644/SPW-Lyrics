@@ -15,11 +15,11 @@ import dev.gaboron.spwlyrics.integration.composeui.*
 @Composable
 internal fun MetadataWordEditor(line: EditableLyricLine, controller: MetadataEditorController, enabled: Boolean) {
     Column(Modifier.tutorialTarget(MetadataTutorialTarget.WORDS), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text("逐字时间与文本", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text("逐字时间与文本", fontSize = crispSp(13f), fontWeight = FontWeight.Medium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("开始", fontSize = 10.sp, color = DesktopColors.Muted, modifier = Modifier.width(98.dp))
-            Text("结束", fontSize = 10.sp, color = DesktopColors.Muted, modifier = Modifier.width(98.dp))
-            Text("字 / 词", fontSize = 10.sp, color = DesktopColors.Muted)
+            Text("开始", fontSize = crispSp(10f), color = DesktopColors.Muted, modifier = Modifier.width(98.dp))
+            Text("结束", fontSize = crispSp(10f), color = DesktopColors.Muted, modifier = Modifier.width(98.dp))
+            Text("字 / 词", fontSize = crispSp(10f), color = DesktopColors.Muted)
         }
         line.words.forEachIndexed { index, word ->
             fun update(change: (dev.gaboron.spwlyrics.domain.EditableLyricWord) -> dev.gaboron.spwlyrics.domain.EditableLyricWord) {
@@ -32,6 +32,6 @@ internal fun MetadataWordEditor(line: EditableLyricLine, controller: MetadataEdi
             }
         }
         if (line.words.any { it.hasMarkup }) Text("含注音等扩展的单词可在此改时间；其文本请在“编辑原文”中修改，以保留扩展信息。",
-            fontSize = 10.sp, lineHeight = 16.sp, color = DesktopColors.Muted)
+            fontSize = crispSp(10f), lineHeight = crispSp(16f), color = DesktopColors.Muted)
     }
 }

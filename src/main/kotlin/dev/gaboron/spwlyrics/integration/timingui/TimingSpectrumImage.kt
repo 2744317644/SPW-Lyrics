@@ -23,6 +23,8 @@ import com.moriafly.salt.ui.SaltTheme
 import com.moriafly.salt.ui.Text
 import dev.gaboron.spwlyrics.domain.*
 import dev.gaboron.spwlyrics.codec.LyricEditTime
+import dev.gaboron.spwlyrics.integration.composeui.crispSp
+import dev.gaboron.spwlyrics.integration.composeui.snapPx
 import kotlin.math.roundToInt
 
 internal data class SpectralWord(val cursor: TimingCursor, val text: String, val start: Long, val end: Long, val lane: Int = 0)
@@ -52,7 +54,7 @@ internal fun TimingSpectrumImage(data: TimingSpectrum, viewStart: Long, span: Lo
     }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             repeat(5) { i -> Text(LyricEditTime.format(start + span * i / 4),
-                style = SaltTheme.textStyles.sub.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp), maxLines = 1) }
+                style = SaltTheme.textStyles.sub.copy(fontFamily = FontFamily.Monospace, fontSize = crispSp(11f)), maxLines = 1) }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clip(SaltTheme.shapes.small).background(Color(0xFF080D24))) {
             val lanes = (words.maxOfOrNull { it.lane + 1 } ?: 1).coerceAtLeast(1)
@@ -75,10 +77,10 @@ internal fun TimingSpectrumImage(data: TimingSpectrum, viewStart: Long, span: Lo
                     drawRect(if (active) accent.copy(alpha = .65f) else Color.White.copy(alpha = .13f),
                         Offset(from, lanePixels * word.lane), Size((to - from).coerceAtLeast(1f), lanePixels))
                     if (word.start in start..start + span) drawLine(if (active) accent else Color.White.copy(alpha = .28f),
-                        Offset(from, lanePixels * word.lane), Offset(from, size.height), if (active) 2.dp.toPx() else 1f)
-                    if (active && word.end in start..start + span) drawLine(accent, Offset(to, lanePixels * word.lane), Offset(to, size.height), 2.dp.toPx())
+                        Offset(from, lanePixels * word.lane), Offset(from, size.height), if (active) snapPx(2.dp.toPx()) else 1f)
+                    if (active && word.end in start..start + span) drawLine(accent, Offset(to, lanePixels * word.lane), Offset(to, size.height), snapPx(2.dp.toPx()))
                 }
-                positionMs?.takeIf { it in start..start + span }?.let { drawLine(Color.White.copy(alpha = .75f), Offset(x(it), 0f), Offset(x(it), size.height), 1.dp.toPx()) }
+                positionMs?.takeIf { it in start..start + span }?.let { drawLine(Color.White.copy(alpha = .75f), Offset(x(it), 0f), Offset(x(it), size.height), snapPx(1.dp.toPx())) }
             }
             shown.filter { it.start < start + span && it.end > start }.forEach { word ->
                 val from = ((word.start - start).toFloat() / span).coerceAtLeast(0f)
@@ -88,8 +90,8 @@ internal fun TimingSpectrumImage(data: TimingSpectrum, viewStart: Long, span: Lo
                     Modifier.offset(x = maxWidth * from, y = laneHeight * word.lane).widthIn(max = minOf(cellWidth, 150.dp)).padding(2.dp),
                     color = Color.White, style = SaltTheme.textStyles.sub, maxLines = 1)
             }
-            Text("8k Hz", Modifier.align(Alignment.TopEnd).padding(3.dp), color = Color.White.copy(alpha = .6f), fontSize = 10.sp)
-            Text("20 Hz", Modifier.align(Alignment.BottomEnd).padding(3.dp), color = Color.White.copy(alpha = .6f), fontSize = 10.sp)
+            Text("8k Hz", Modifier.align(Alignment.TopEnd).padding(3.dp), color = Color.White.copy(alpha = .6f), fontSize = crispSp(10f))
+            Text("20 Hz", Modifier.align(Alignment.BottomEnd).padding(3.dp), color = Color.White.copy(alpha = .6f), fontSize = crispSp(10f))
         }
         Canvas(Modifier.height(28.dp).fillMaxWidth().clip(SaltTheme.shapes.small)
             .pointerInput(start, span) { detectTapGestures { seek((start + (it.x / size.width * span).toLong()).coerceAtLeast(0)) } }) {

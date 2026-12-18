@@ -19,6 +19,7 @@ import com.moriafly.salt.ui.SaltTheme
 import com.moriafly.salt.ui.Text
 import dev.gaboron.spwlyrics.codec.SpwLyricsEncoder
 import dev.gaboron.spwlyrics.domain.LyricLine
+import dev.gaboron.spwlyrics.integration.composeui.crispSp
 
 internal fun lyricVoiceLabel(duet: Boolean, background: Boolean): String =
     (if (duet) "对唱 · 右" else "主唱 · 左") + if (background) " · 背景人声" else ""
@@ -44,11 +45,11 @@ internal fun LyricsDocumentPreview(lines: List<LyricLine>, mainAgent: String, re
                         val sourceLink = if (line.sourceCredit) Regex("https://\\S+").find(line.text)?.value else null
                         Text(line.text, Modifier.fillMaxWidth().then(
                             if (sourceLink == null) Modifier else Modifier.clickable { uriHandler.openUri(sourceLink) }),
-                            fontSize = if (line.background) 16.sp else 18.sp,
-                            lineHeight = 28.sp, textAlign = align,
+                            fontSize = crispSp(if (line.background) 16f else 18f),
+                            lineHeight = crispSp(28f), textAlign = align,
                             color = if (line.background) SaltTheme.colors.subText else SaltTheme.colors.text)
                         listOfNotNull(line.translation, line.romanization).filter(String::isNotBlank).forEach {
-                            Text(it, Modifier.fillMaxWidth(), color = SaltTheme.colors.subText, lineHeight = 22.sp, textAlign = align)
+                            Text(it, Modifier.fillMaxWidth(), color = SaltTheme.colors.subText, lineHeight = crispSp(22f), textAlign = align)
                         }
                     }
                 }

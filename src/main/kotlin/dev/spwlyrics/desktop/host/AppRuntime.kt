@@ -56,6 +56,8 @@ import dev.gaboron.spwlyrics.storage.FileTimingCalibrationStore
 import dev.gaboron.spwlyrics.storage.LyricsUiStateStore
 import java.awt.Desktop
 import java.awt.EventQueue
+import java.awt.Frame
+import java.awt.KeyboardFocusManager
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
@@ -352,11 +354,27 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
     // --- library ---------------------------------------------------------------------------------
 
     fun chooseLibraryFolder() {
-        val dialog = java.awt.FileDialog(null as java.awt.Frame?, "选择音乐文件夹", java.awt.FileDialog.LOAD)
-        dialog.isMultipleMode = false
-        dialog.isVisible = true
-        val file = dialog.file ?: return
-        scanLibrary(Path.of(dialog.directory, file))
+        val folder = chooseDirectory("选择音乐文件夹") ?: return
+        scanLibrary(folder)
+    }
+
+    /**
+     * Native-style folder chooser. AWT [java.awt.FileDialog] can only pick files on Windows,
+     * so the library entry uses a directory-only Swing chooser parented to the active window.
+     */
+    private fun chooseDirectory(title: String): Path? {
+        val start = runCatching { Path.of(settings.libraryFolder) }.getOrNull()?.takeIf { Files.isDirectory(it) }
+            ?: runCatching { Path.of(System.getProperty("user.home")) }.getOrNull()
+        runCatching { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()) }
+        val chooser = javax.swing.JFileChooser(start?.toFile()).apply {
+            dialogTitle = title
+            fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+            isAcceptAllFileFilterUsed = false
+            isMultiSelectionEnabled = false
+        }
+        val owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow as? Frame
+        val result = chooser.showOpenDialog(owner)
+        return if (result == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile?.toPath() else null
     }
 
     fun chooseAudioFile() {

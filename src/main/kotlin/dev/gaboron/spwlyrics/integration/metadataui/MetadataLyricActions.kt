@@ -20,7 +20,7 @@ internal fun MetadataLyricActions(controller: MetadataEditorController) {
             DesktopButton("添加歌词", controller::addLine, enabled = enabled && !state.validating)
             DesktopButton("删除所选", controller::deleteSelected, enabled = selected && !state.validating)
             DesktopButton("全选", controller::selectAllLines, enabled = enabled && state.structured != null)
-            Text("已选 ${state.selectedLineIds.size} 句 · Ctrl 点选 / Shift 连选", color = DesktopColors.Muted, fontSize = 10.sp)
+            Text("已选 ${state.selectedLineIds.size} 句 · Ctrl 点选 / Shift 连选", color = DesktopColors.Muted, fontSize = crispSp(10f))
         }
     }
 }

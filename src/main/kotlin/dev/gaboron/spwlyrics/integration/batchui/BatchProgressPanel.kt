@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.moriafly.salt.ui.*
+import dev.gaboron.spwlyrics.integration.composeui.DesktopLinearProgressIndicator
 import dev.gaboron.spwlyrics.integration.workspace.LyricsSection
 import dev.gaboron.spwlyrics.integration.workspace.LyricsTransition
 
@@ -23,9 +24,7 @@ internal fun BatchProgressPanel(state: BatchProcessingState, summary: BatchProgr
                 LyricsTransition(state.stateText, Modifier.weight(1f)) { Text(it) }
                 Text("${summary.processed} / ${summary.selected} 首", color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
             }
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(SaltTheme.colors.stroke)) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(SaltTheme.colors.highlight))
-            }
+            DesktopLinearProgressIndicator(progress, Modifier.fillMaxWidth(), height = 3.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("${if (state.snapshot.writingMetadata) "已处理" else "新缓存"} ${summary.completed}", color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
                 Text("已有缓存 ${summary.cached}", color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)

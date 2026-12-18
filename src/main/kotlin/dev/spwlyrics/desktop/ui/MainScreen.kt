@@ -2,6 +2,7 @@
 
 package dev.spwlyrics.desktop.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.moriafly.salt.ui.Button
 import com.moriafly.salt.ui.ButtonAppearance
 import com.moriafly.salt.ui.Card
@@ -58,6 +59,10 @@ import dev.gaboron.spwlyrics.domain.LyricsContentMode
 import dev.gaboron.spwlyrics.domain.LyricsPriorityMode
 import dev.gaboron.spwlyrics.integration.batchui.BatchProcessingContent
 import dev.gaboron.spwlyrics.integration.composeui.DesktopButton
+import dev.gaboron.spwlyrics.integration.composeui.DesktopLinearProgressIndicator
+import dev.gaboron.spwlyrics.integration.composeui.HorizontalHairline
+import dev.gaboron.spwlyrics.integration.composeui.VerticalHairline
+import dev.gaboron.spwlyrics.integration.composeui.crispDp
 import dev.gaboron.spwlyrics.integration.composeui.DesktopDialog
 import dev.gaboron.spwlyrics.integration.manualui.ManualSearchContent
 import dev.gaboron.spwlyrics.integration.metadataui.MetadataDiscardDialog
@@ -105,10 +110,10 @@ internal fun MainScreen(runtime: AppRuntime) {
     Surface(Modifier.fillMaxSize().background(SaltTheme.colors.background)) {
         Row(Modifier.fillMaxSize()) {
             Sidebar(runtime, Modifier.width(304.dp).fillMaxHeight())
-            Box(Modifier.width(1.dp).fillMaxHeight().background(SaltTheme.colors.stroke))
+            VerticalHairline(SaltTheme.colors.stroke)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 TopBar(runtime) { settingsOpen = true }
-                Box(Modifier.width(1.dp).fillMaxWidth().height(1.dp).background(SaltTheme.colors.stroke))
+                HorizontalHairline(SaltTheme.colors.stroke)
                 if (session == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("正在准备编辑器…", color = SaltTheme.colors.subText, style = SaltTheme.textStyles.sub)
@@ -200,7 +205,10 @@ private fun PageHeader(runtime: AppRuntime, session: LyricsWorkspaceSession) {
 @Composable
 private fun WorkspacePages(session: LyricsWorkspaceSession) {
     when (session.page) {
-        LyricsToolPage.METADATA -> LyricsViewport(Modifier.fillMaxSize()) {
+        // The metadata page has tall fixed chrome (file actions, tabs, footer); at the
+        // 960x640dp minimum window it needs a scrollable page height that still leaves the
+        // lyrics card room for its line list and properties instead of squeezing both.
+        LyricsToolPage.METADATA -> LyricsViewport(Modifier.fillMaxSize(), shortThreshold = 620.dp, minContentHeight = 760.dp) {
             MetadataEditorContent(session.metadata, session.timing, session.lyricsView, session::selectLyricsView)
         }
         LyricsToolPage.SEARCH -> LyricsViewport(Modifier.fillMaxSize()) {
@@ -227,7 +235,7 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
                 it.fileName.contains(filter, ignoreCase = true)
         }
     }
-    Column(modifier.background(SaltTheme.colors.subBackground)) {
+    Column(modifier.background(SaltTheme.colors.background)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -300,31 +308,36 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
                     color = SaltTheme.colors.subText,
                 )
                 Spacer(Modifier.height(6.dp))
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                DesktopLinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
         }
 
         if (!runtime.libraryLoading && library.isEmpty()) {
-            RoundedColumn(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                paddingValues = PaddingValues(0.dp),
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                shape = SaltTheme.shapes.large,
+                color = SaltTheme.colors.subBackground,
+                border = BorderStroke(crispDp(1.dp), SaltTheme.colors.stroke),
             ) {
-                ItemContainer {
-                    Column(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            "曲库还是空的",
-                            style = SaltTheme.textStyles.main.copy(fontWeight = FontWeight.SemiBold),
-                            color = SaltTheme.colors.text,
-                        )
-                        Text(
-                            "点击“导入文件夹”扫描整个音乐文件夹，或点击“打开文件”选择单个音频文件。支持 MP3、FLAC、M4A、OGG、WAV 等格式。",
-                            style = SaltTheme.textStyles.sub,
-                            color = SaltTheme.colors.subText,
-                        )
-                    }
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        "曲库还是空的",
+                        style = SaltTheme.textStyles.main.copy(fontWeight = FontWeight.SemiBold),
+                        color = SaltTheme.colors.text,
+                    )
+                    Text(
+                        // Break on phrase boundaries so Chinese words such as “音乐文件夹” are never
+                        // split across lines in the narrow sidebar, and keep a relaxed line height.
+                        "点击“导入文件夹”扫描整个音乐文件夹，\n" +
+                            "或点击“打开文件”选择单个音频文件。\n" +
+                            "支持 MP3、FLAC、M4A、\n" +
+                            "OGG、WAV 等格式。",
+                        style = SaltTheme.textStyles.sub.copy(lineHeight = 20.sp),
+                        color = SaltTheme.colors.subText,
+                    )
                 }
             }
         }
@@ -346,23 +359,30 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
 @Composable
 private fun TrackRow(runtime: AppRuntime, track: LibraryTrack) {
     val selected = runtime.currentTrack?.path == track.path
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp)
+            .clickable { runtime.select(track) },
+        color = if (selected) SaltTheme.colors.highlight.copy(alpha = 0.16f) else SaltTheme.colors.subBackground,
+        border = BorderStroke(crispDp(1.dp), if (selected) SaltTheme.colors.highlight.copy(alpha = 0.55f) else SaltTheme.colors.stroke),
+    ) {
     Row(
-        Modifier.fillMaxWidth().clickable { runtime.select(track) }
-            .background(if (selected) SaltTheme.colors.highlight.copy(alpha = 0.14f) else SaltTheme.colors.subBackground)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            Modifier.size(34.dp).clip(SaltTheme.shapes.small)
-                .background(if (selected) SaltTheme.colors.highlight else SaltTheme.colors.stroke.copy(alpha = 0.35f)),
-            contentAlignment = Alignment.Center,
+        Card(
+            Modifier.size(34.dp),
+            shape = SaltTheme.shapes.small,
+            color = if (selected) SaltTheme.colors.highlight else SaltTheme.colors.stroke,
+            border = null,
         ) {
-            Text(
-                track.path.fileName.toString().substringAfterLast('.', "?").take(4).uppercase(),
-                style = SaltTheme.textStyles.sub.copy(fontWeight = FontWeight.Bold),
-                color = if (selected) SaltTheme.colors.onHighlight else SaltTheme.colors.subText,
-            )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    track.path.fileName.toString().substringAfterLast('.', "?").take(4).uppercase(),
+                    style = SaltTheme.textStyles.sub.copy(fontWeight = FontWeight.Bold),
+                    color = if (selected) SaltTheme.colors.onHighlight else SaltTheme.colors.subText,
+                )
+            }
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -383,6 +403,7 @@ private fun TrackRow(runtime: AppRuntime, track: LibraryTrack) {
         track.query.durationMs?.let { duration ->
             Text(formatTime(duration), style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
         }
+    }
     }
 }
 
@@ -493,7 +514,7 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
                 color = SaltTheme.colors.subText,
             )
             Text(
-                "界面字体使用 MiSans（© Xiaomi），遵循 MiSans 字体知识产权许可协议。",
+                "界面字体使用 Windows 系统字体 Microsoft YaHei UI。",
                 style = SaltTheme.textStyles.sub,
                 color = SaltTheme.colors.subText,
             )

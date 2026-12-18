@@ -1,16 +1,15 @@
 package dev.gaboron.spwlyrics.integration.manualui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.moriafly.salt.ui.SaltTheme
+import com.moriafly.salt.ui.Button
+import com.moriafly.salt.ui.ButtonAppearance
+import com.moriafly.salt.ui.LocalContentColor
 import com.moriafly.salt.ui.Text
 import com.moriafly.salt.ui.UnstableSaltUiApi
 import com.moriafly.salt.ui.popup.PopupActionMenu
@@ -34,33 +33,31 @@ internal fun ManualApplyLyrics(controller: ManualSearchController) {
     val enabled = state.canMutate && available.isNotEmpty()
     var open by remember(state.selected?.candidate?.remoteId, state.selected?.candidate?.source) { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<LyricsPart>()) }
-    val colors = SaltTheme.colors
-    val ink = if (enabled) colors.onHighlight else colors.subText.copy(alpha = .6f)
-    val actionInk = if (defaultApplied && enabled) ink.copy(alpha = .7f) else ink
-    val background = if (enabled) colors.highlight else colors.highlight.copy(alpha = .16f)
 
     Box(Modifier.tutorialTarget(ManualTutorialTarget.APPLY)) {
         DesktopTooltip("仅更改当前歌曲使用的歌词，不修改歌曲文件") {
-            Row(Modifier.clip(CircleShape).background(background), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.clickable(enabled = enabled && defaultSelection.parts.isNotEmpty() && !defaultApplied,
-                        role = Role.Button) { controller.apply() }
-                        .heightIn(min = 32.dp).padding(start = 12.dp, end = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    { controller.apply() },
+                    Modifier,
+                    enabled && defaultSelection.parts.isNotEmpty() && !defaultApplied,
+                    ButtonAppearance.Filled,
                 ) {
-                    DesktopIcon(DesktopGlyph.Check, actionInk)
-                    Text(if (defaultApplied) "已应用" else "应用歌词", color = actionInk, maxLines = 1)
+                    val ink = LocalContentColor.current
+                    DesktopIcon(DesktopGlyph.Check, ink)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (defaultApplied) "已应用" else "应用歌词", color = ink, maxLines = 1)
                 }
-                Spacer(Modifier.width(1.dp).height(16.dp).background(ink.copy(alpha = .25f)))
-                Box(
-                    Modifier.clickable(enabled = enabled, onClickLabel = "选择要应用的歌词内容", role = Role.Button) {
+                Button(
+                    {
                         selected = applied?.parts ?: defaultSelection.parts
                         open = true
-                    }.size(32.dp),
-                    contentAlignment = Alignment.Center,
+                    },
+                    Modifier.size(36.dp).semantics { contentDescription = "选择要应用的歌词内容" },
+                    enabled,
+                    ButtonAppearance.Filled,
                 ) {
-                    DesktopIcon(DesktopGlyph.Dropdown, ink, Modifier.size(14.dp))
+                    DesktopIcon(DesktopGlyph.Dropdown, LocalContentColor.current, Modifier.size(16.dp))
                 }
             }
         }

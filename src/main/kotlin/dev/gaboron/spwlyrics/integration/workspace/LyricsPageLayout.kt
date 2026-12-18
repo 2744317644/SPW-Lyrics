@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.moriafly.salt.ui.RoundedColumn
 import com.moriafly.salt.ui.ItemContainer
@@ -54,12 +55,17 @@ internal fun LyricsActionBar(content: @Composable FlowRowScope.() -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
-/** Short windows scroll the page instead of squeezing controls into the player or a zero-height list. */
+/**
+ * Short windows scroll the page instead of squeezing controls into the player or a zero-height list.
+ * [shortThreshold] decides when the page switches to scrolling and [minContentHeight] is the height
+ * the page is given inside that scroll, so pages with taller fixed chrome can ask for more room.
+ */
 @Composable
-internal fun LyricsViewport(modifier: Modifier, content: @Composable () -> Unit) {
+internal fun LyricsViewport(modifier: Modifier, shortThreshold: Dp = 420.dp, minContentHeight: Dp = 420.dp,
+    content: @Composable () -> Unit) {
     BoxWithConstraints(modifier) {
-        if (maxHeight < 420.dp) LyricsScroll(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().height(420.dp)) { content() }
+        if (maxHeight < shortThreshold) LyricsScroll(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().height(minContentHeight)) { content() }
         } else content()
     }
 }

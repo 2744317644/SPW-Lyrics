@@ -19,11 +19,12 @@ import dev.gaboron.spwlyrics.integration.composeui.DesktopGlyph
 /** Keep the same header and toggle while the field pane changes width. */
 @Composable
 internal fun MetadataSidebar(controller: MetadataEditorController, expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, importWidth: Dp? = null) {
+    onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, importWidth: Dp? = null,
+    expandedWidth: Dp = 250.dp) {
     val fieldsState = rememberSaveableStateHolder()
     val importing = importWidth != null
     val shown = expanded || importing
-    val width by animateDpAsState(importWidth ?: if (expanded) 250.dp else 64.dp, tween(260), label = "metadata sidebar width")
+    val width by animateDpAsState(importWidth ?: if (expanded) expandedWidth else 64.dp, tween(260), label = "metadata sidebar width")
     Column(modifier.width(width).fillMaxHeight().clipToBounds(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Retain the title's allocation after its exit so the toggle keeps its trailing anchor.

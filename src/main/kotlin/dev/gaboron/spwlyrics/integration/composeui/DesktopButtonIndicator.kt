@@ -3,7 +3,6 @@ package dev.gaboron.spwlyrics.integration.composeui
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +20,7 @@ internal fun DesktopButtonIndicator(loading: Boolean, glyph: DesktopGlyph?, colo
             )
         }) { (busy, icon) ->
         if (busy || icon != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            if (busy) CircularProgressIndicator(Modifier.size(14.dp), color = color, strokeWidth = 1.5.dp)
+            if (busy) DesktopCircularProgressIndicator(Modifier.size(14.dp), color = color)
             else if (icon != null) DesktopIcon(icon, color)
             Spacer(Modifier.width(7.dp))
         }

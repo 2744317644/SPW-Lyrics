@@ -25,8 +25,8 @@ internal fun MetadataLineVoice(controller: MetadataEditorController, enabled: Bo
                 enabled = enabled, primary = selected.isNotEmpty() && selected.all { state.vocalPart(it) == LyricVocalPart.MAIN })
             DesktopButton("对唱（右）", { controller.editSelected { it.copy(vocalPart = LyricVocalPart.DUET) } },
                 enabled = enabled, primary = selected.isNotEmpty() && selected.all { state.vocalPart(it) == LyricVocalPart.DUET })
-            DesktopCheck(allBackground, { controller.editSelected { it.copy(background = !allBackground) } }, enabled, "背景人声")
         }
+        DesktopCheck(allBackground, { controller.editSelected { it.copy(background = !allBackground) } }, enabled, "背景人声")
     }
 }
 

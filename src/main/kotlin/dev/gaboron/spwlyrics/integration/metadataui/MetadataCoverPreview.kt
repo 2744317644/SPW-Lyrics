@@ -1,16 +1,17 @@
+@file:OptIn(com.moriafly.salt.ui.UnstableSaltUiApi::class)
+
 package dev.gaboron.spwlyrics.integration.metadataui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.moriafly.salt.ui.Card
 import com.moriafly.salt.ui.SaltTheme
 import com.moriafly.salt.ui.Text
 import dev.gaboron.spwlyrics.codec.AudioArtworkImages
@@ -39,16 +40,18 @@ internal fun MetadataCoverPreview(artwork: AudioArtwork?, description: String) {
             }
         }
     }
-    Box(Modifier.fillMaxWidth().height(160.dp).clip(SaltTheme.shapes.medium)
-        .background(SaltTheme.colors.background), contentAlignment = Alignment.Center) {
-        LyricsTransition(preview, Modifier.fillMaxSize()) { shown ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (shown is CoverPreview.Image) Image(shown.bitmap, description, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                else Text(when (shown) {
-                    CoverPreview.Empty -> "暂无封面"
-                    CoverPreview.Loading -> "正在读取封面…"
-                    else -> "封面无法预览，可选择其他图片替换"
-                }, color = SaltTheme.colors.subText)
+    Card(Modifier.fillMaxWidth().height(160.dp), shape = SaltTheme.shapes.medium,
+        color = SaltTheme.colors.background, border = null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            LyricsTransition(preview, Modifier.fillMaxSize()) { shown ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (shown is CoverPreview.Image) Image(shown.bitmap, description, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    else Text(when (shown) {
+                        CoverPreview.Empty -> "暂无封面"
+                        CoverPreview.Loading -> "正在读取封面…"
+                        else -> "封面无法预览，可选择其他图片替换"
+                    }, color = SaltTheme.colors.subText)
+                }
             }
         }
     }

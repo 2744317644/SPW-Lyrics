@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +63,7 @@ internal fun TimingCalibrationPanel(timing: LyricsTimingController, close: () ->
         RoundedColumn(Modifier.weight(1f), paddingValues = PaddingValues(0.dp)) {
             Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(Modifier.size(62.dp)) { drawCircle(pulse) }
+                Card(Modifier.size(62.dp), shape = CircleShape, color = pulse, border = null) {}
                 Spacer(Modifier.height(14.dp))
                 LyricsTransition(when {
                     !controller.running -> "准备就绪"
