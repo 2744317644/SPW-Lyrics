@@ -47,7 +47,7 @@ internal fun LyricsWorkspaceContent(session: LyricsWorkspaceSession, close: () -
 }
 
 @Composable
-private fun MetadataTutorialPage(session: LyricsWorkspaceSession) {
+internal fun MetadataTutorialPage(session: LyricsWorkspaceSession) {
     val state = session.metadata.state
     TutorialHost(session.metadataTutorial,
         available = session.page == LyricsToolPage.METADATA && !state.busy && state.onlineImport == null && state.pendingWrite == null && state.pendingDiscard == null,
@@ -66,7 +66,7 @@ private fun MetadataTutorialPage(session: LyricsWorkspaceSession) {
 }
 
 @Composable
-private fun ManualTutorialPage(session: LyricsWorkspaceSession) {
+internal fun ManualTutorialPage(session: LyricsWorkspaceSession) {
     TutorialHost(session.manualTutorial,
         available = session.page == LyricsToolPage.SEARCH && !session.manual.state.mutating && !session.manual.state.metadataOnly,
         createDemo = ::ManualTutorialDemo) { step, demo ->
@@ -77,7 +77,7 @@ private fun ManualTutorialPage(session: LyricsWorkspaceSession) {
 }
 
 @Composable
-private fun BatchTutorialPage(session: LyricsWorkspaceSession) {
+internal fun BatchTutorialPage(session: LyricsWorkspaceSession) {
     val state = session.batchMetadata.state
     TutorialHost(session.batchTutorial,
         available = session.page == LyricsToolPage.BATCH && !session.batch.state.active && !state.busy && state.pendingDiscard == null && state.pendingWrite == null,

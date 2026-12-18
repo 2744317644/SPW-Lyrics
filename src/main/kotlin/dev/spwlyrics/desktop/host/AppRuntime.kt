@@ -136,6 +136,8 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
         private set
     var darkTheme by mutableStateOf(false)
         private set
+    var librarySortOrder by mutableStateOf(LibrarySortOrder.TITLE_ASCENDING)
+        private set
     var settingsRequested by mutableStateOf(false)
     var lyricsLoading by mutableStateOf(false)
         private set
@@ -146,6 +148,7 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
 
         settings = AppSettings.load(paths.settings, ::onSelectionChanged, ::onContentChanged)
         darkTheme = settings.darkTheme
+        librarySortOrder = settings.librarySortOrder
         libraryFolder = settings.libraryFolder
 
         providers += AmllProvider(
@@ -471,6 +474,12 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
         if (darkTheme == value) return
         darkTheme = value
         settings.darkTheme = darkTheme
+    }
+
+    fun toggleLibrarySortOrder() {
+        val next = librarySortOrder.toggled()
+        librarySortOrder = next
+        settings.librarySortOrder = next
     }
 
     // --- workspace -------------------------------------------------------------------------------

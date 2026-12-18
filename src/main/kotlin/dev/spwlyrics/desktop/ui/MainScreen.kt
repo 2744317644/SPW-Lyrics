@@ -3,6 +3,7 @@
 package dev.spwlyrics.desktop.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,11 +20,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,9 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,22 +56,22 @@ import com.moriafly.salt.ui.Text
 import dev.gaboron.spwlyrics.application.AutomaticReplacementPolicy
 import dev.gaboron.spwlyrics.domain.LyricsContentMode
 import dev.gaboron.spwlyrics.domain.LyricsPriorityMode
-import dev.gaboron.spwlyrics.integration.batchui.BatchProcessingContent
 import dev.gaboron.spwlyrics.integration.composeui.DesktopButton
 import dev.gaboron.spwlyrics.integration.composeui.DesktopLinearProgressIndicator
 import dev.gaboron.spwlyrics.integration.composeui.HorizontalHairline
 import dev.gaboron.spwlyrics.integration.composeui.VerticalHairline
 import dev.gaboron.spwlyrics.integration.composeui.crispDp
 import dev.gaboron.spwlyrics.integration.composeui.DesktopDialog
-import dev.gaboron.spwlyrics.integration.manualui.ManualSearchContent
 import dev.gaboron.spwlyrics.integration.metadataui.MetadataDiscardDialog
-import dev.gaboron.spwlyrics.integration.metadataui.MetadataEditorContent
 import dev.gaboron.spwlyrics.integration.metadataui.MetadataWriteDialog
+import dev.gaboron.spwlyrics.integration.workspace.BatchTutorialPage
 import dev.gaboron.spwlyrics.integration.workspace.LyricsToolPage
 import dev.gaboron.spwlyrics.integration.workspace.LyricsTabs
-import dev.gaboron.spwlyrics.integration.workspace.LyricsViewport
 import dev.gaboron.spwlyrics.integration.workspace.LyricsWorkspaceSession
+import dev.gaboron.spwlyrics.integration.workspace.ManualTutorialPage
+import dev.gaboron.spwlyrics.integration.workspace.MetadataTutorialPage
 import dev.spwlyrics.desktop.host.AppRuntime
+import dev.spwlyrics.desktop.host.LibrarySortOrder
 import dev.spwlyrics.desktop.host.LibraryTrack
 import kotlinx.coroutines.delay
 
@@ -199,18 +198,11 @@ private fun PageHeader(runtime: AppRuntime, session: LyricsWorkspaceSession) {
 @Composable
 private fun WorkspacePages(session: LyricsWorkspaceSession) {
     when (session.page) {
-        // The metadata page has tall fixed chrome (file actions, tabs, footer); at the
-        // 960x640dp minimum window it needs a scrollable page height that still leaves the
-        // lyrics card room for its line list and properties instead of squeezing both.
-        LyricsToolPage.METADATA -> LyricsViewport(Modifier.fillMaxSize(), shortThreshold = 620.dp, minContentHeight = 760.dp) {
-            MetadataEditorContent(session.metadata, session.timing, session.lyricsView, session::selectLyricsView)
-        }
-        LyricsToolPage.SEARCH -> LyricsViewport(Modifier.fillMaxSize()) {
-            ManualSearchContent(session.manual)
-        }
-        LyricsToolPage.BATCH -> LyricsViewport(Modifier.fillMaxSize()) {
-            BatchProcessingContent(session.batch, session.batchMetadata)
-        }
+        // Reuse the shared tutorial pages so first-run hints, skipping and "重置教程" behave
+        // exactly like the workspace host, while the session controllers keep loading normally.
+        LyricsToolPage.METADATA -> MetadataTutorialPage(session)
+        LyricsToolPage.SEARCH -> ManualTutorialPage(session)
+        LyricsToolPage.BATCH -> BatchTutorialPage(session)
     }
     MetadataDiscardDialog(session.metadata)
     MetadataDiscardDialog(session.batchMetadata)
@@ -221,37 +213,28 @@ private fun WorkspacePages(session: LyricsWorkspaceSession) {
 @Composable
 private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
     var filter by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
     val library = runtime.library
-    val filtered = remember(library, filter) {
-        if (filter.isBlank()) library else library.filter {
+    val sortOrder = runtime.librarySortOrder
+    val filtered = remember(library, filter, sortOrder) {
+        val matches = if (filter.isBlank()) library else library.filter {
             it.title.contains(filter, ignoreCase = true) ||
                 it.artistText.contains(filter, ignoreCase = true) ||
                 it.fileName.contains(filter, ignoreCase = true)
         }
-    }
-    Column(modifier.background(SaltTheme.colors.background)) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Image(
-                painterResource("app-icon.png"),
-                contentDescription = "SPW Lyrics",
-                modifier = Modifier.size(36.dp).clip(SaltTheme.shapes.medium),
-            )
-            Column {
-                Text(
-                    "SPW Lyrics",
-                    style = SaltTheme.textStyles.main.copy(fontWeight = FontWeight.Bold),
-                    color = SaltTheme.colors.text,
-                )
-                Text("音乐标签编辑器", style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
+        val byTitle = Comparator<LibraryTrack> { a, b ->
+            val title = String.CASE_INSENSITIVE_ORDER.compare(a.title, b.title)
+            if (title != 0) title else {
+                val artist = String.CASE_INSENSITIVE_ORDER.compare(a.artistText, b.artistText)
+                if (artist != 0) artist else String.CASE_INSENSITIVE_ORDER.compare(a.fileName, b.fileName)
             }
         }
-
+        val ordered = matches.sortedWith(byTitle)
+        if (sortOrder == LibrarySortOrder.TITLE_DESCENDING) ordered.reversed() else ordered
+    }
+    Column(modifier.background(SaltTheme.colors.background)) {
         RoundedColumn(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 16.dp),
             paddingValues = PaddingValues(0.dp),
         ) {
             ItemButton({ runtime.chooseLibraryFolder() }, "导入文件夹")
@@ -291,7 +274,14 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.width(120.dp),
                 )
+                Spacer(Modifier.width(6.dp))
             }
+            Button(
+                text = if (runtime.librarySortOrder == LibrarySortOrder.TITLE_ASCENDING) "标题 ↑" else "标题 ↓",
+                onClick = { runtime.toggleLibrarySortOrder() },
+                appearance = ButtonAppearance.Subtle,
+                size = ControlSize.Small,
+            )
         }
 
         if (runtime.libraryLoading) {
@@ -337,8 +327,14 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
         }
 
         Spacer(Modifier.height(6.dp))
-        LazyColumn(Modifier.weight(1f)) {
-            items(filtered, key = { it.path.toString() }) { track -> TrackRow(runtime, track) }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxSize().padding(end = 12.dp), state = listState) {
+                items(filtered, key = { it.path.toString() }) { track -> TrackRow(runtime, track) }
+            }
+            VerticalScrollbar(
+                rememberScrollbarAdapter(listState),
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+            )
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
@@ -364,20 +360,6 @@ private fun TrackRow(runtime: AppRuntime, track: LibraryTrack) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Card(
-            Modifier.size(34.dp),
-            shape = SaltTheme.shapes.small,
-            color = if (selected) SaltTheme.colors.highlight else SaltTheme.colors.stroke,
-            border = null,
-        ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    track.path.fileName.toString().substringAfterLast('.', "?").take(4).uppercase(),
-                    style = SaltTheme.textStyles.sub.copy(fontWeight = FontWeight.Bold),
-                    color = if (selected) SaltTheme.colors.onHighlight else SaltTheme.colors.subText,
-                )
-            }
-        }
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,

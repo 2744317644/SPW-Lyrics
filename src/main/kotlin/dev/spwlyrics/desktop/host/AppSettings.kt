@@ -10,6 +10,20 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.Properties
 
+/** Title ordering chosen for the sidebar library list. */
+internal enum class LibrarySortOrder(val storageValue: String) {
+    TITLE_ASCENDING("title_ascending"),
+    TITLE_DESCENDING("title_descending");
+
+    fun toggled(): LibrarySortOrder =
+        if (this == TITLE_ASCENDING) TITLE_DESCENDING else TITLE_ASCENDING
+
+    companion object {
+        fun fromStorage(value: String?): LibrarySortOrder =
+            entries.firstOrNull { it.storageValue == value } ?: TITLE_ASCENDING
+    }
+}
+
 /**
  * Standalone replacement for the plugin's host config manager. Values keep the upstream key names so a
  * migration from the plugin data directory stays readable.
@@ -50,6 +64,13 @@ internal class AppSettings private constructor(
         get() = values.getProperty(KEY_VOLUME, "1").toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f
         set(value) {
             write(mapOf(KEY_VOLUME to value.coerceIn(0f, 1f).toString()))
+        }
+
+    var librarySortOrder: LibrarySortOrder
+        get() = LibrarySortOrder.fromStorage(values.getProperty(KEY_LIBRARY_SORT))
+        set(value) {
+            if (value == librarySortOrder) return
+            write(mapOf(KEY_LIBRARY_SORT to value.storageValue))
         }
 
     fun automaticReplacementPolicy(): AutomaticReplacementPolicy =
@@ -124,6 +145,7 @@ internal class AppSettings private constructor(
         private const val KEY_ACTIVE_TRACK = "active_track"
         private const val KEY_DARK_THEME = "dark_theme"
         private const val KEY_VOLUME = "volume"
+        private const val KEY_LIBRARY_SORT = "library_sort_order"
 
         fun qualityName(quality: dev.gaboron.spwlyrics.domain.LyricsQuality): String = when (quality) {
             dev.gaboron.spwlyrics.domain.LyricsQuality.KARAOKE_SYNCED -> "逐字"
