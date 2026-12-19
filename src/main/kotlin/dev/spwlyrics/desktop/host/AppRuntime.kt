@@ -323,7 +323,7 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
 
         startupRecovery.start()
         restoreLastSession()
-        devAutoStart()
+        if (!devAutoStart()) restoreSavedLibrary()
     }
 
     /**
@@ -331,10 +331,10 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
      * `SPWLYRICS_DEV_LIBRARY` scans a folder, `SPWLYRICS_DEV_TRACK` selects a track and
      * `SPWLYRICS_DEV_PAGE` (search|metadata|batch) opens that page.
      */
-    private fun devAutoStart() {
+    private fun devAutoStart(): Boolean {
         val folder = System.getenv("SPWLYRICS_DEV_LIBRARY")?.trim().orEmpty()
-        if (folder.isEmpty()) return
-        val root = runCatching { Path.of(folder) }.getOrNull() ?: return
+        if (folder.isEmpty()) return false
+        val root = runCatching { Path.of(folder) }.getOrNull() ?: return false
         val tracks = runCatching { scanner.scan(root) }.getOrNull().orEmpty()
         libraryFolder = root.toString()
         library = tracks
@@ -345,13 +345,15 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
             if (track != null) select(track)
         }
         val page = System.getenv("SPWLYRICS_DEV_PAGE")?.trim()?.lowercase().orEmpty()
-        if (page.isEmpty()) return
-        val target = when (page) {
-            "metadata" -> LyricsToolPage.METADATA
-            "batch" -> LyricsToolPage.BATCH
-            else -> LyricsToolPage.SEARCH
+        if (page.isNotEmpty()) {
+            val target = when (page) {
+                "metadata" -> LyricsToolPage.METADATA
+                "batch" -> LyricsToolPage.BATCH
+                else -> LyricsToolPage.SEARCH
+            }
+            EventQueue.invokeLater { workspace.open(target) }
         }
-        EventQueue.invokeLater { workspace.open(target) }
+        return true
     }
 
     // --- library ---------------------------------------------------------------------------------
@@ -419,6 +421,15 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
             )
             EventQueue.invokeLater { select(track) }
         }
+    }
+
+    /** Re-scan the folder imported last time so the library survives application restarts. */
+    private fun restoreSavedLibrary() {
+        val saved = settings.libraryFolder
+        if (saved.isBlank()) return
+        val folder = runCatching { Path.of(saved) }.getOrNull() ?: return
+        if (!Files.isDirectory(folder)) return
+        scanLibrary(folder, remember = false)
     }
 
     fun scanLibrary(folder: Path, remember: Boolean = true) {
