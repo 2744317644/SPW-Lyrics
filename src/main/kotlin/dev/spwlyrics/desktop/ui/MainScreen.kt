@@ -51,6 +51,7 @@ import com.moriafly.salt.ui.ItemContainer
 import com.moriafly.salt.ui.ItemDivider
 import com.moriafly.salt.ui.ItemEdit
 import com.moriafly.salt.ui.ItemSwitcher
+import com.moriafly.salt.ui.LocalContentColor
 import com.moriafly.salt.ui.RoundedColumn
 import com.moriafly.salt.ui.SaltTheme
 import com.moriafly.salt.ui.Surface
@@ -60,8 +61,9 @@ import dev.gaboron.spwlyrics.domain.LyricsContentMode
 import dev.gaboron.spwlyrics.domain.LyricsPriorityMode
 import dev.gaboron.spwlyrics.integration.composeui.DesktopButton
 import dev.gaboron.spwlyrics.integration.composeui.DesktopGlyph
-import dev.gaboron.spwlyrics.integration.composeui.DesktopIconButton
+import dev.gaboron.spwlyrics.integration.composeui.DesktopIcon
 import dev.gaboron.spwlyrics.integration.composeui.DesktopLinearProgressIndicator
+import dev.gaboron.spwlyrics.integration.composeui.DesktopTooltip
 import dev.gaboron.spwlyrics.integration.composeui.HorizontalHairline
 import dev.gaboron.spwlyrics.integration.composeui.VerticalHairline
 import dev.gaboron.spwlyrics.integration.composeui.crispDp
@@ -311,12 +313,21 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            DesktopIconButton(
-                label = "定位当前歌曲",
-                glyph = DesktopGlyph.LocateFixed,
-                click = locateCurrent,
-                enabled = runtime.currentTrack != null,
-            )
+            DesktopTooltip("定位当前歌曲") {
+                Button(
+                    onClick = locateCurrent,
+                    enabled = runtime.currentTrack != null,
+                    appearance = ButtonAppearance.Subtle,
+                    size = ControlSize.Small,
+                ) {
+                    val ink = LocalContentColor.current
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DesktopIcon(DesktopGlyph.LocateFixed, ink)
+                        Spacer(Modifier.width(4.dp))
+                        Text("定位", color = ink, maxLines = 1)
+                    }
+                }
+            }
             Spacer(Modifier.width(4.dp))
             Button(
                 text = if (runtime.librarySortOrder == LibrarySortOrder.TITLE_ASCENDING) "标题 ↑" else "标题 ↓",
