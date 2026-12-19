@@ -155,13 +155,41 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         val keywords = state.keywords.trim()
         if (keywords.isEmpty()) { status("请输入搜索关键词。", true); return }
         val source = state.source
+        val disabled = operations.disabledSources()
+        if (source != null && source in disabled) {
+            inspection?.cancel(true)
+            searchGeneration++
+            previewGeneration++
+            state = state.copy(candidates = emptyList(), selected = null, document = null, lyricsMetadata = emptyMap(),
+                searching = false, previewing = false, searched = true, error = true,
+                sourceStatuses = ProviderSearchStatus.unchecked().let { statuses ->
+                    if (source in statuses) statuses + (source to ProviderSearchStatus(source, ProviderSearchPhase.NOT_CHECKED, "已在设置中禁用，不参与歌词匹配。")) else statuses
+                },
+                status = "“${source.displayName}”已在设置中禁用，请先在设置中启用或选择其他来源。")
+            return
+        }
+        if (source == null && LyricsSource.entries.filter { it != LyricsSource.LOCAL && it.hasLyrics }.all { it in disabled }) {
+            inspection?.cancel(true)
+            searchGeneration++
+            previewGeneration++
+            state = state.copy(candidates = emptyList(), selected = null, document = null, lyricsMetadata = emptyMap(),
+                searching = false, previewing = false, searched = true, error = true,
+                sourceStatuses = ProviderSearchStatus.unchecked().mapValues { (item, status) ->
+                    if (item in disabled) ProviderSearchStatus(item, ProviderSearchPhase.NOT_CHECKED, "已在设置中禁用，不参与歌词匹配。") else status
+                },
+                status = "所有歌词来源均已在设置中禁用，请先在设置中启用至少一个来源。")
+            return
+        }
+        val disabledStatuses = disabled.filter { it != LyricsSource.LOCAL }.associateWith {
+            ProviderSearchStatus(it, ProviderSearchPhase.NOT_CHECKED, "已在设置中禁用，不参与本次歌词匹配。")
+        }
         val generation = ++searchGeneration
         var searchRunning = false
         var refreshPending = false
         inspection?.cancel(true)
         previewGeneration++
         state = state.copy(candidates = emptyList(), selected = null, document = null, lyricsMetadata = emptyMap(),
-            sourceStatuses = ProviderSearchStatus.unchecked(),
+            sourceStatuses = ProviderSearchStatus.unchecked() + disabledStatuses,
             searching = true, previewing = false, searched = false, status = "正在搜索…", error = false)
         refreshAutomatic(query)
         lateinit var reportStatus: (ProviderSearchStatus) -> Unit

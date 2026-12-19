@@ -244,6 +244,8 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
 
             override fun saveSearchSource(value: String?): Boolean = uiState.rememberSearchSource(value)
 
+            override fun disabledSources(): Set<LyricsSource> = settings.sourceSelection().disabled
+
             override fun defaultContentMode(): LyricsContentMode = settings.defaultLyricsContent()
 
             override fun applied(query: TrackQuery): ManualLyricsSelection? = coordinator.manualSelection(query)

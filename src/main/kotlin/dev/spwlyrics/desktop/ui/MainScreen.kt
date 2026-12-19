@@ -453,7 +453,7 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
     var content by remember { mutableStateOf(settings.defaultLyricsContent()) }
     var priority by remember { mutableStateOf(settings.priorityMode()) }
     var qualities by remember { mutableStateOf(settings.qualityOrder()) }
-    var sources by remember { mutableStateOf(settings.sourceOrder()) }
+    var sourceSelection by remember { mutableStateOf(settings.sourceSelection()) }
     var message by remember { mutableStateOf<String?>(null) }
     DesktopDialog(onDismiss) {
         Column(
@@ -500,21 +500,87 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
             }
 
             SettingsGroup("歌词来源顺序") {
-                ItemEdit(sources, { sources = it }, hint = "AMLL TTML DB, QQ音乐, …")
+                SourceOrderList(
+                    order = sourceSelection.order,
+                    disabled = sourceSelection.disabled,
+                    onMove = { from, to ->
+                        val reordered = sourceSelection.order.toMutableList()
+                        if (from in reordered.indices && to in reordered.indices) {
+                            val moved = reordered.removeAt(from)
+                            reordered.add(to, moved)
+                            val next = sourceSelection.copy(order = reordered)
+                            if (settings.setSourceSelection(next)) {
+                                sourceSelection = next
+                                message = "来源顺序已更新，立即生效。"
+                            } else {
+                                message = "来源顺序保存失败，请检查数据目录权限。"
+                            }
+                        }
+                    },
+                    onToggle = { source, enabled ->
+                        val previous = sourceSelection
+                        val next = previous.withEnabled(source, enabled)
+                        sourceSelection = next
+                        if (settings.setSourceSelection(next)) {
+                            message = if (!next.hasEnabledLyrics) "已禁用所有可用歌词来源。" else "已${if (enabled) "启用" else "禁用"}“${source.displayName}”。"
+                        } else {
+                            sourceSelection = previous
+                            message = "来源设置保存失败，请检查数据目录权限。"
+                        }
+                    },
+                )
+            }
+            Text(
+                "拖动左侧手柄调整优先级，越靠上越优先；右侧开关可禁用来源，禁用后保留位置但不参与歌词匹配。更改会立即生效并保存。\n" +
+                    "“恢复默认排序”只还原顺序，不会重新启用被禁用的来源。",
+                style = SaltTheme.textStyles.sub,
+                color = SaltTheme.colors.subText,
+            )
+            if (!sourceSelection.hasEnabledLyrics) {
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = SaltTheme.shapes.medium,
+                    color = SaltTheme.colors.error.copy(alpha = 0.10f),
+                    border = BorderStroke(crispDp(1.dp), SaltTheme.colors.error.copy(alpha = 0.45f)),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        DesktopIcon(DesktopGlyph.Warning, SaltTheme.colors.error)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                if (sourceSelection.allDisabled) "已禁用全部歌词来源" else "没有启用的歌词来源",
+                                style = SaltTheme.textStyles.main.copy(fontWeight = FontWeight.SemiBold),
+                                color = SaltTheme.colors.text,
+                            )
+                            Text(
+                                "自动匹配和“全部来源”手动搜索不会请求在线歌词；打开任意歌词来源开关即可恢复。",
+                                style = SaltTheme.textStyles.sub,
+                                color = SaltTheme.colors.subText,
+                            )
+                        }
+                    }
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(text = "保存顺序", onClick = {
-                    val qualityOk = settings.setQualityOrder(qualities)
-                    val sourceOk = settings.setSourceOrder(sources)
-                    message = if (qualityOk && sourceOk) "已保存排序。" else "排序内容无法识别，请检查输入。"
+                    if (settings.saveSelection(qualities, sourceSelection)) {
+                        qualities = settings.qualityOrder()
+                        sourceSelection = settings.sourceSelection()
+                        message = "已保存排序。"
+                    } else {
+                        message = "歌词质量顺序无法识别，请检查输入。"
+                    }
                 }, appearance = ButtonAppearance.Filled, size = ControlSize.Small)
                 Button(text = "恢复默认排序", onClick = {
                     if (settings.resetSelection()) {
                         qualities = settings.qualityOrder()
-                        sources = settings.sourceOrder()
+                        sourceSelection = settings.sourceSelection()
                         priority = settings.priorityMode()
-                        message = "已恢复默认排序。"
+                        message = "已恢复默认排序（保留已禁用的来源）。"
                     } else {
                         message = "恢复失败。"
                     }

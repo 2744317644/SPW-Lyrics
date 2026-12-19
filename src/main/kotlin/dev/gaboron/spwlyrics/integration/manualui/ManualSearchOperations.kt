@@ -18,6 +18,8 @@ internal interface ManualSearchOperations {
     fun saveCandidateSort(value: String): Boolean = true
     fun searchSource(): String? = null
     fun saveSearchSource(value: String?): Boolean = true
+    /** Sources switched off in settings; disabled sources never take part in matching. */
+    fun disabledSources(): Set<LyricsSource> = emptySet()
     fun defaultContentMode(): LyricsContentMode = LyricsContentMode.DEFAULT
     fun applied(query: TrackQuery): ManualLyricsSelection?
     fun search(query: TrackQuery, keywords: String, source: LyricsSource?,

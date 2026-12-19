@@ -9,6 +9,7 @@ import dev.gaboron.spwlyrics.domain.LyricsSource
 import dev.gaboron.spwlyrics.domain.MatchEngine
 import dev.gaboron.spwlyrics.domain.TrackQuery
 import dev.gaboron.spwlyrics.domain.ProviderSearchStatus
+import dev.gaboron.spwlyrics.domain.ProviderSearchPhase
 import dev.gaboron.spwlyrics.domain.LyricsPreferences
 import dev.gaboron.spwlyrics.provider.LyricsProvider
 import dev.gaboron.spwlyrics.storage.CachedLyrics
@@ -68,7 +69,12 @@ class LyricsResolver(
         taskPool: ProviderTaskPool = providerTasks,
     ): ResolvedLyrics? {
         val order = preferences()
-        val selected = order.sources.filter { it != LyricsSource.LOCAL && it.hasLyrics }.mapNotNull(providers::get)
+        val selected = order.enabledSources.filter { it != LyricsSource.LOCAL && it.hasLyrics }.mapNotNull(providers::get)
+        if (selected.isEmpty()) {
+            onProgress(LyricsResolutionProgress(LyricsResolutionStage.SEARCHING, 0.04, "所有歌词来源均已禁用，已跳过在线匹配"))
+            onProgress(LyricsResolutionProgress(LyricsResolutionStage.SELECTING, 0.76, "所有歌词来源均已禁用"))
+            return null
+        }
         val fullTimeoutMillis = maxOf(FULL_SEARCH_TIMEOUT_MILLIS,
             (selected.maxOfOrNull { it.automaticSearchBudgetMillis } ?: 0) + PROVIDER_FINISH_ALLOWANCE_MILLIS)
         onProgress(LyricsResolutionProgress(LyricsResolutionStage.SEARCHING, 0.04, "开始并行搜索 ${selected.size} 个歌词来源"))
@@ -120,12 +126,21 @@ class LyricsResolver(
 
     fun searchManual(query: TrackQuery, keywords: String, source: LyricsSource?,
         onStatus: (ProviderSearchStatus) -> Unit = {}): List<CandidateScore> {
+        val order = preferences()
+        val disabled = order.disabledSources.filter { it != LyricsSource.LOCAL }
+        if (source != null && source in disabled) {
+            onStatus(ProviderSearchStatus(source, ProviderSearchPhase.NOT_CHECKED, "已在设置中禁用，不参与歌词匹配。"))
+            return emptyList()
+        }
         val selected = if (source == null) {
-            preferences().sources.filter { it != LyricsSource.LOCAL }.mapNotNull(providers::get)
+            disabled.forEach { disabledSource ->
+                onStatus(ProviderSearchStatus(disabledSource, ProviderSearchPhase.NOT_CHECKED, "已在设置中禁用，不参与本次歌词匹配。"))
+            }
+            order.enabledSources.filter { it != LyricsSource.LOCAL }.mapNotNull(providers::get)
         } else {
             listOfNotNull(providers[source])
         }
-        return ManualLyricsSearch(providerTasks, manualCandidateInspector, preferences = preferences()).search(selected, query, keywords, onStatus)
+        return ManualLyricsSearch(providerTasks, manualCandidateInspector, preferences = order).search(selected, query, keywords, onStatus)
     }
 
     fun fetchManual(candidate: LyricsCandidate): ResolvedLyrics? = providers[candidate.source]?.let { provider ->
