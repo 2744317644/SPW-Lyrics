@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,8 @@ import dev.gaboron.spwlyrics.application.AutomaticReplacementPolicy
 import dev.gaboron.spwlyrics.domain.LyricsContentMode
 import dev.gaboron.spwlyrics.domain.LyricsPriorityMode
 import dev.gaboron.spwlyrics.integration.composeui.DesktopButton
+import dev.gaboron.spwlyrics.integration.composeui.DesktopGlyph
+import dev.gaboron.spwlyrics.integration.composeui.DesktopIconButton
 import dev.gaboron.spwlyrics.integration.composeui.DesktopLinearProgressIndicator
 import dev.gaboron.spwlyrics.integration.composeui.HorizontalHairline
 import dev.gaboron.spwlyrics.integration.composeui.VerticalHairline
@@ -75,6 +78,7 @@ import dev.spwlyrics.desktop.host.AppRuntime
 import dev.spwlyrics.desktop.host.LibrarySortOrder
 import dev.spwlyrics.desktop.host.LibraryTrack
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val PAGE_ORDER = listOf(LyricsToolPage.METADATA, LyricsToolPage.SEARCH, LyricsToolPage.BATCH)
 private val PAGE_TITLES = listOf("标签编辑", "歌词搜索", "批量处理")
@@ -214,7 +218,9 @@ private fun WorkspacePages(session: LyricsWorkspaceSession) {
 @Composable
 private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
     var filter by remember { mutableStateOf("") }
+    var initialLocateDone by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val library = runtime.library
     val sortOrder = runtime.librarySortOrder
     val filtered = remember(library, filter, sortOrder) {
@@ -232,6 +238,31 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
         }
         val ordered = matches.sortedWith(byTitle)
         if (sortOrder == LibrarySortOrder.TITLE_DESCENDING) ordered.reversed() else ordered
+    }
+    val selectedPath = runtime.currentTrack?.path?.toString()
+    // After a restart the library and active track arrive asynchronously; once both are ready,
+    // jump directly to the restored row so the selected song is visible without scrolling.
+    LaunchedEffect(filtered, selectedPath) {
+        if (initialLocateDone || selectedPath == null) return@LaunchedEffect
+        val index = filtered.indexOfFirst { it.path.toString() == selectedPath }
+        if (index >= 0) {
+            listState.scrollToItem(index)
+            initialLocateDone = true
+        }
+    }
+    val locateCurrent: () -> Unit = {
+        val track = runtime.currentTrack
+        if (track == null) {
+            runtime.notify("请先选择一首歌曲")
+        } else {
+            val index = filtered.indexOfFirst { it.path == track.path }
+            if (index >= 0) {
+                initialLocateDone = true
+                scope.launch { listState.scrollToItem(index) }
+            } else {
+                runtime.notify(if (filter.isNotBlank()) "当前歌曲不在筛选结果中" else "当前歌曲不在曲库列表中")
+            }
+        }
     }
     Column(modifier.background(SaltTheme.colors.background)) {
         RoundedColumn(
@@ -265,7 +296,7 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
                 style = SaltTheme.textStyles.sub,
                 color = SaltTheme.colors.subText,
             )
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
             if (runtime.libraryFolder.isNotBlank()) {
                 Text(
                     runtime.libraryFolder.substringAfterLast('\\').ifBlank { runtime.libraryFolder },
@@ -273,10 +304,20 @@ private fun Sidebar(runtime: AppRuntime, modifier: Modifier = Modifier) {
                     color = SaltTheme.colors.subText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(120.dp),
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(6.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
             }
+            DesktopIconButton(
+                label = "定位当前歌曲",
+                glyph = DesktopGlyph.LocateFixed,
+                click = locateCurrent,
+                enabled = runtime.currentTrack != null,
+            )
+            Spacer(Modifier.width(4.dp))
             Button(
                 text = if (runtime.librarySortOrder == LibrarySortOrder.TITLE_ASCENDING) "标题 ↑" else "标题 ↓",
                 onClick = { runtime.toggleLibrarySortOrder() },

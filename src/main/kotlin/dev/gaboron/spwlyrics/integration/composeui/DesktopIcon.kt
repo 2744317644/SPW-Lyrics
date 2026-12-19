@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 import com.moriafly.salt.ui.Icon
 
-internal enum class DesktopGlyph { Search, Refresh, Chevron, Dropdown, Check, Library, Lyrics, Back, Exit, Edit, Drag, Undo, Redo, Loader }
+internal enum class DesktopGlyph { Search, Refresh, Chevron, Dropdown, Check, Library, Lyrics, Back, Exit, Edit, Drag, Undo, Redo, Loader, LocateFixed }
 
 /**
  * Single icon slot backed by the Lucide linear icon set (24x24 viewBox, 2-unit rounded stroke).
@@ -78,6 +78,10 @@ private val desktopIcons: Map<DesktopGlyph, ImageVector> by lazy {
             "m15 14 5-5-5-5",
             "M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"),
         DesktopGlyph.Loader to lucide("Loader", "M21 12a9 9 0 1 1-6.219-8.56"),
+        DesktopGlyph.LocateFixed to lucide("LocateFixed",
+            "M2 12h3", "M19 12h3", "M12 2v3", "M12 19v3",
+            "M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0",
+            "M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"),
     )
 }
 
