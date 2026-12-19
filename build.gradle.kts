@@ -2,7 +2,7 @@ plugins {
     kotlin("jvm") version "2.4.20"
     kotlin("plugin.serialization") version "2.4.20"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.20"
-    id("org.jetbrains.compose") version "1.13.0-rc01"
+    id("org.jetbrains.compose") version "1.13.0"
 }
 
 group = "dev.spwlyrics"
@@ -18,7 +18,7 @@ kotlin {
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
-    implementation("io.github.moriafly:salt-ui:3.1.0-alpha02")
+    implementation("io.github.moriafly:salt-ui:3.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
     implementation("com.github.houbb:opencc4j:1.14.0")
