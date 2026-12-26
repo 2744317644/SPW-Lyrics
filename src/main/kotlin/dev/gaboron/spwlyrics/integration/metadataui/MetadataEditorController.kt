@@ -26,6 +26,9 @@ import dev.gaboron.spwlyrics.domain.OnlineMetadataImport
 import dev.gaboron.spwlyrics.storage.AudioMetadataSnapshot
 import dev.gaboron.spwlyrics.storage.AudioMetadataSaved
 import dev.gaboron.spwlyrics.storage.AudioMetadataStore
+import dev.gaboron.spwlyrics.telemetry.Telemetry
+import dev.gaboron.spwlyrics.telemetry.TelemetryFault
+import dev.gaboron.spwlyrics.telemetry.TelemetryFeature
 import java.awt.EventQueue
 import java.nio.file.Path
 import java.util.concurrent.Executors
@@ -62,15 +65,29 @@ internal class MetadataEditorController(
     @Volatile private var closed = false
 
     fun current() = requestDiscard {
-        run({ operations.currentAudioPath()?.takeIf(String::isNotBlank)?.let { store.read(Path.of(it)) }
+        run({ operations.currentAudioPath()?.takeIf(String::isNotBlank)?.let { readSnapshot(Path.of(it)) }
             ?: error("当前没有本地歌曲，请先播放歌曲或点击“打开歌曲”。") }, ::loaded)
     }
 
     fun openFile() = requestDiscard {
-        operations.chooseAudioFile()?.let { path -> run({ store.read(path) }, ::loaded) }
+        operations.chooseAudioFile()?.let { path -> run({ readSnapshot(path) }, ::loaded) }
     }
 
-    fun openPath(path: Path) = requestDiscard { run({ store.read(path) }, ::loaded) }
+    fun openPath(path: Path) = requestDiscard { run({ readSnapshot(path) }, ::loaded) }
+
+    /** Open a generated TTML as an ordinary, unsaved timing draft. Never import unrelated metadata. */
+    fun importGenerated(path: Path, ttml: String, opening: () -> Unit, ready: () -> Unit) {
+        if (!lyricsWritingEnabled || state.onlineImport != null) return
+        requestDiscard {
+            opening()
+            run({ readSnapshot(path) }, { snapshot ->
+                loaded(snapshot, MetadataLyricsFormat.TTML)
+                lyrics(ttml)
+                state = state.copy(status = "歌词已导入打轴草稿，校对后可写入歌曲文件。")
+                ready()
+            })
+        }
+    }
 
     fun clear() {
         if (closed || state.busy) return
@@ -80,7 +97,7 @@ internal class MetadataEditorController(
     }
 
     fun reload() = requestDiscard {
-        state.loaded?.path?.let { path -> run({ store.read(path) }, ::loaded) }
+        state.loaded?.path?.let { path -> run({ readSnapshot(path) }, ::loaded) }
     }
 
     fun field(field: AudioMetadataField, value: String) {
@@ -91,6 +108,7 @@ internal class MetadataEditorController(
     }
 
     fun lyrics(text: String) {
+        Telemetry.use(TelemetryFeature.META_EDIT)
         if (closed || state.busy || state.loaded == null) return
         state = state.copy(draft = state.draft.copy(lyrics = text),
             onlineImport = state.onlineImport?.copy(lyricsSelected = false),
@@ -268,7 +286,7 @@ internal class MetadataEditorController(
     }
 
     private fun loadSearch(query: TrackQuery, candidate: dev.gaboron.spwlyrics.domain.LyricsCandidate, document: LyricsDocument?) {
-        run({ store.read(Path.of(query.path)) to prepareOnlineImport(candidate, document) }, { (snapshot, pending) ->
+        run({ readSnapshot(Path.of(query.path)) to prepareOnlineImport(candidate, document) }, { (snapshot, pending) ->
             loaded(snapshot)
             beginImport(pending)
         })
@@ -359,6 +377,7 @@ internal class MetadataEditorController(
     }
 
     private fun finishImport(pending: OnlineMetadataImport, before: AudioMetadata, updated: AudioMetadata) {
+        Telemetry.use(TelemetryFeature.META_IMPORT)
         if (updated.lyrics != before.lyrics) lyrics(updated.lyrics)
         state = state.copy(draft = updated, onlineImport = pending, importBefore = before, busy = true, error = false,
             status = "所选内容已应用到草稿。核对后点击“写入歌曲文件”保存。")
@@ -424,16 +443,26 @@ internal class MetadataEditorController(
             val edited = request.document?.let { request.edited.copy(lyrics = MetadataLyricsExport.encode(it, request.format)) } ?: request.edited
             if (edited.lyrics.isNotBlank() && edited.lyrics != request.original.metadata.lyrics) MetadataLyricsImport.preview(edited.lyrics)
             val written = edited != request.original.metadata
-            val saved = if (written) store.save(request.original, edited) else AudioMetadataSaved(request.original)
+            val saved = try {
+                if (written) store.save(request.original, edited) else AudioMetadataSaved(request.original)
+            } catch (error: Throwable) {
+                Telemetry.saveLyrics(request.format, ok = false)
+                Telemetry.fault(TelemetryFault.tag_save_fail)
+                throw error
+            }
+            if (written) Telemetry.saveLyrics(
+                if (saved.snapshot.metadata.lyrics != request.original.metadata.lyrics) request.format else null,
+                ok = true,
+            )
             val refreshed = !written || runCatching {
                 operations.afterSave(saved.snapshot, saved.snapshot.metadata.lyrics != request.original.metadata.lyrics)
             }.isSuccess
-            Triple(saved, written, refreshed)
-        }, { (saved, written, refresh) ->
-            loaded(saved.snapshot, request.format)
+            Triple(withOriginalLyrics(saved.snapshot), written, refreshed) to saved.notice
+        }, { (result, notice) -> val (saved, written, refresh) = result
+            loaded(saved, request.format)
             if (written) {
                 state = state.copy(status = "已写入。" +
-                    (if (refresh) "歌曲信息可重新扫描曲库后更新。" else "请切歌后重试歌词显示，并重新扫描曲库更新歌曲信息。") + saved.notice)
+                    (if (refresh) "歌曲信息可重新扫描曲库后更新。" else "请切歌后重试歌词显示，并重新扫描曲库更新歌曲信息。") + notice)
             } else state = state.copy(status = "内容已符合所选格式，无需重复写入。")
             request.continuation?.invoke()
         })
@@ -454,8 +483,16 @@ internal class MetadataEditorController(
 
     fun cancelDiscard() { if (!state.busy) state = state.copy(pendingDiscard = null) }
 
-    private fun loaded(snapshot: AudioMetadataSnapshot, format: MetadataLyricsFormat = operations.lyricsFormat()) {
-        state = MetadataEditorState(loaded = snapshot, draft = snapshot.metadata, format = format, lyricsWritingEnabled = lyricsWritingEnabled,
+    private data class LoadedSnapshot(val snapshot: AudioMetadataSnapshot, val originalPreview: LyricsDocument?, val originalMainAgent: String)
+    private fun readSnapshot(path: Path): LoadedSnapshot = withOriginalLyrics(store.read(path))
+    private fun withOriginalLyrics(snapshot: AudioMetadataSnapshot): LoadedSnapshot {
+        val original = runCatching { MetadataLyricsImport.preview(snapshot.metadata.lyrics) }.getOrNull()
+        val mainAgent = original?.let { runCatching { TtmlVocalParts.mainAgent(it) }.getOrNull() } ?: "v1"
+        return LoadedSnapshot(snapshot, original, mainAgent)
+    }
+    private fun loaded(loaded: LoadedSnapshot, format: MetadataLyricsFormat = operations.lyricsFormat()) {
+        state = MetadataEditorState(loaded = loaded.snapshot, draft = loaded.snapshot.metadata, format = format, lyricsWritingEnabled = lyricsWritingEnabled,
+            originalPreview = loaded.originalPreview, originalMainAgent = loaded.originalMainAgent,
             status = "已读取歌曲标签。修改后点击“写入歌曲文件”；多值字段每行填写一个值。")
         preview()
     }

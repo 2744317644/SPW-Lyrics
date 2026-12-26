@@ -1,11 +1,9 @@
 package dev.gaboron.spwlyrics.domain
 
-enum class LyricsPriorityMode(val configValue: String) { TYPE_FIRST("type_first"), SOURCE_FIRST("source_first") }
-
 /** Ordered source list plus the user's enabled flags. Disabled sources stay in place but never match. */
 data class LyricsSourceSelection(
     val order: List<LyricsSource> = LyricsPreferences.DEFAULT_SOURCES,
-    val disabled: Set<LyricsSource> = emptySet(),
+    val disabled: Set<LyricsSource> = LyricsPreferences.DEFAULT_DISABLED_SOURCES,
 ) {
     val enabled: List<LyricsSource> get() = order.filter { it !in disabled }
     val allDisabled: Boolean get() = order.isNotEmpty() && order.all { it in disabled }
@@ -15,38 +13,67 @@ data class LyricsSourceSelection(
         if (source !in order) this else copy(disabled = if (enabled) disabled - source else disabled + source)
 }
 
-/** One immutable snapshot controls search, selection, cache reuse and later upgrades. */
+/**
+ * Immutable snapshot of enabled sources controlling search dispatch, cache reuse, and upgrades.
+ * [sourceOrder] keeps the standalone settings list order (also used for search dispatch order);
+ * matching itself follows the upstream quality-first ranking.
+ */
 data class LyricsPreferences(
-    val mode: LyricsPriorityMode = LyricsPriorityMode.TYPE_FIRST,
-    val qualities: List<LyricsQuality> = listOf(LyricsQuality.KARAOKE_SYNCED, LyricsQuality.LINE_SYNCED, LyricsQuality.PLAIN),
-    val sources: List<LyricsSource> = DEFAULT_SOURCES,
-    val disabledSources: Set<LyricsSource> = emptySet(),
+    val enabledSources: Set<LyricsSource> = DEFAULT_ENABLED_SOURCES,
+    val sourceOrder: List<LyricsSource> = DEFAULT_SOURCES,
 ) {
-    val enabledSources: List<LyricsSource> get() = sources.filter { it !in disabledSources }
+    private val orderedSources: List<LyricsSource>
+        get() = (sourceOrder + DEFAULT_SOURCES).distinct().filter { it != LyricsSource.LOCAL }
 
-    val key: String get() = listOf(
-        mode.configValue,
-        qualities.joinToString(",") { it.name },
-        sources.joinToString(",") { it.name },
-        sources.filter { it in disabledSources }.joinToString(",") { it.name },
-    ).joinToString("|")
+    /** Enabled lyric sources in the user's configured order, never including the local source. */
+    val sources: List<LyricsSource>
+        get() = orderedSources.filter { it in enabledSources }
 
+    val key: String
+        get() = orderedSources.filter { it in enabledSources }.joinToString(",") { it.name }
+
+    fun isEnabled(source: LyricsSource): Boolean = source != LyricsSource.LOCAL && source in enabledSources
+
+    /** Position of [source] in the user's configured list; lower ranks win ties. */
     fun sourceRank(source: LyricsSource): Int =
-        if (source in disabledSources) Int.MAX_VALUE else sources.indexOf(source).takeIf { it >= 0 } ?: Int.MAX_VALUE
-
-    fun qualityRank(quality: LyricsQuality): Int = qualities.indexOf(quality).takeIf { it >= 0 } ?: Int.MAX_VALUE
-
-    fun compare(leftSource: LyricsSource, leftQuality: LyricsQuality, rightSource: LyricsSource, rightQuality: LyricsQuality): Int {
-        val source = sourceRank(leftSource).compareTo(sourceRank(rightSource))
-        val quality = qualityRank(leftQuality).compareTo(qualityRank(rightQuality))
-        return if (mode == LyricsPriorityMode.TYPE_FIRST) quality.takeIf { it != 0 } ?: source else source.takeIf { it != 0 } ?: quality
-    }
-
-    fun canImprove(document: LyricsDocument): Boolean = enabledSources.any { source ->
-        source != LyricsSource.LOCAL && source.hasLyrics && compare(source, qualities.first(), document.source, document.quality) < 0
-    }
+        orderedSources.indexOf(source).takeIf { it >= 0 } ?: Int.MAX_VALUE
 
     companion object {
-        val DEFAULT_SOURCES: List<LyricsSource> = LyricsSource.entries.filter { it != LyricsSource.LOCAL }
+        /**
+         * Default enabled set keeps the standalone fork's previous defaults for the original sources
+         * and opts out of the newly added upstream providers until the user enables them.
+         */
+        val DEFAULT_ENABLED_SOURCES: Set<LyricsSource> = linkedSetOf(
+            LyricsSource.AMLL,
+            LyricsSource.QQ,
+            LyricsSource.KUGOU,
+            LyricsSource.NETEASE,
+            LyricsSource.SODA,
+            LyricsSource.APPLE,
+            LyricsSource.LRCSHARE,
+            LyricsSource.MUSICBRAINZ,
+        )
+
+        /** Preserves the standalone list order for existing sources and appends new upstream sources. */
+        val DEFAULT_SOURCES: List<LyricsSource> = listOf(
+            LyricsSource.AMLL,
+            LyricsSource.QQ,
+            LyricsSource.SODA,
+            LyricsSource.KUGOU,
+            LyricsSource.NETEASE,
+            LyricsSource.APPLE,
+            LyricsSource.LRCSHARE,
+            LyricsSource.MUSICBRAINZ,
+            LyricsSource.LRCLIB,
+            LyricsSource.LUNABEAT,
+            LyricsSource.UNISON,
+            LyricsSource.KUWO,
+            LyricsSource.PETITLYRICS,
+        )
+
+        val DEFAULT_DISABLED_SOURCES: Set<LyricsSource> =
+            DEFAULT_SOURCES.filterNot { it in DEFAULT_ENABLED_SOURCES }.toSet()
+
+        fun isDefaultEnabled(source: LyricsSource): Boolean = source in DEFAULT_ENABLED_SOURCES
     }
 }

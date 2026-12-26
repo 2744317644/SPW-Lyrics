@@ -58,7 +58,6 @@ import com.moriafly.salt.ui.Surface
 import com.moriafly.salt.ui.Text
 import dev.gaboron.spwlyrics.application.AutomaticReplacementPolicy
 import dev.gaboron.spwlyrics.domain.LyricsContentMode
-import dev.gaboron.spwlyrics.domain.LyricsPriorityMode
 import dev.gaboron.spwlyrics.integration.composeui.DesktopButton
 import dev.gaboron.spwlyrics.integration.composeui.DesktopGlyph
 import dev.gaboron.spwlyrics.integration.composeui.DesktopIcon
@@ -469,8 +468,6 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
     val settings = runtime.settings
     var policy by remember { mutableStateOf(settings.automaticReplacementPolicy()) }
     var content by remember { mutableStateOf(settings.defaultLyricsContent()) }
-    var priority by remember { mutableStateOf(settings.priorityMode()) }
-    var qualities by remember { mutableStateOf(settings.qualityOrder()) }
     var sourceSelection by remember { mutableStateOf(settings.sourceSelection()) }
     var message by remember { mutableStateOf<String?>(null) }
     DesktopDialog(onDismiss) {
@@ -500,21 +497,6 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
                         }
                     }, contentLabel(option))
                 }
-            }
-
-            SettingsGroup("歌词优先级") {
-                LyricsPriorityMode.entries.forEach { option ->
-                    ItemCheck(priority == option, { checked ->
-                        if (checked) {
-                            priority = option
-                            settings.setPriorityMode(option)
-                        }
-                    }, if (option == LyricsPriorityMode.TYPE_FIRST) "优先歌词类型（逐字优先）" else "优先歌词来源")
-                }
-            }
-
-            SettingsGroup("歌词质量顺序") {
-                ItemEdit(qualities, { qualities = it }, hint = "逐字, 逐行, 普通")
             }
 
             SettingsGroup("歌词来源顺序") {
@@ -585,19 +567,16 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(text = "保存顺序", onClick = {
-                    if (settings.saveSelection(qualities, sourceSelection)) {
-                        qualities = settings.qualityOrder()
+                    if (settings.saveSelection(sourceSelection)) {
                         sourceSelection = settings.sourceSelection()
                         message = "已保存排序。"
                     } else {
-                        message = "歌词质量顺序无法识别，请检查输入。"
+                        message = "来源顺序保存失败，请检查数据目录权限。"
                     }
                 }, appearance = ButtonAppearance.Filled, size = ControlSize.Small)
                 Button(text = "恢复默认排序", onClick = {
                     if (settings.resetSelection()) {
-                        qualities = settings.qualityOrder()
                         sourceSelection = settings.sourceSelection()
-                        priority = settings.priorityMode()
                         message = "已恢复默认排序（保留已禁用的来源）。"
                     } else {
                         message = "恢复失败。"

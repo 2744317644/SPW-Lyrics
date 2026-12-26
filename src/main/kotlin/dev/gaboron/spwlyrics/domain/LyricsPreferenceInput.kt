@@ -4,13 +4,31 @@ package dev.gaboron.spwlyrics.domain
 internal object LyricsPreferenceInput {
     const val DEFAULT_QUALITIES = "逐字, 逐行, 普通"
     val DEFAULT_SOURCE_ORDER: List<LyricsSource> = LyricsPreferences.DEFAULT_SOURCES
-    val DEFAULT_SOURCES = DEFAULT_SOURCE_ORDER.joinToString(", ") { if (it == LyricsSource.MUSICBRAINZ) "MusicBrainz" else it.displayName }
+    val DEFAULT_SOURCES = DEFAULT_SOURCE_ORDER.joinToString(", ") { sourceName(it) }
     private val qualityNames = mapOf("逐字" to LyricsQuality.KARAOKE_SYNCED, "逐行" to LyricsQuality.LINE_SYNCED, "普通" to LyricsQuality.PLAIN)
-    private val sourceNames = mapOf("amll" to LyricsSource.AMLL, "qq" to LyricsSource.QQ, "网易" to LyricsSource.NETEASE, "网易云" to LyricsSource.NETEASE,
-        "酷狗" to LyricsSource.KUGOU, "汽水" to LyricsSource.SODA, "apple" to LyricsSource.APPLE,
-        "apple music" to LyricsSource.APPLE, "lrc.red" to LyricsSource.APPLE, "musicbrainz" to LyricsSource.MUSICBRAINZ)
+    private val sourceNames = mapOf(
+        "amll" to LyricsSource.AMLL,
+        "qq" to LyricsSource.QQ,
+        "网易" to LyricsSource.NETEASE,
+        "网易云" to LyricsSource.NETEASE,
+        "酷狗" to LyricsSource.KUGOU,
+        "汽水" to LyricsSource.SODA,
+        "apple" to LyricsSource.APPLE,
+        "apple music" to LyricsSource.APPLE,
+        "lrc.red" to LyricsSource.APPLE,
+        "musicbrainz" to LyricsSource.MUSICBRAINZ,
+        "lrclib" to LyricsSource.LRCLIB,
+        "lunabeat" to LyricsSource.LUNABEAT,
+        "unison" to LyricsSource.UNISON,
+        "酷我" to LyricsSource.KUWO,
+        "petitlyrics" to LyricsSource.PETITLYRICS,
+    )
 
-    fun defaultSelection(): LyricsSourceSelection = LyricsSourceSelection(DEFAULT_SOURCE_ORDER, emptySet())
+    fun sourceName(source: LyricsSource): String =
+        if (source == LyricsSource.MUSICBRAINZ) "MusicBrainz" else source.displayName
+
+    fun defaultSelection(): LyricsSourceSelection =
+        LyricsSourceSelection(LyricsPreferences.DEFAULT_SOURCES, LyricsPreferences.DEFAULT_DISABLED_SOURCES)
 
     fun parseQualities(text: String): List<LyricsQuality> =
         values(text, "歌词类型") { name -> qualityNames[name] ?: LyricsQuality.entries.find { it.name.equals(name, true) } }
@@ -34,7 +52,7 @@ internal object LyricsPreferenceInput {
             val name = (if (separator >= 0) token.substring(0, separator) else token).trim()
             val value = if (separator >= 0) token.substring(separator + 1).trim().lowercase() else "1"
             val source = resolveSource(name) ?: error("无法识别来源“$name”，请检查名称或恢复默认排序。")
-            require(order.none { it == source }) { "来源顺序有重复项，请删除重复名称或恢复默认排序。" }
+            require(order.none { it == source }) { "来源顺序有重复项，请删除重复名称或重置。" }
             val enabled = when (value) {
                 "", "1", "true", "on", "enabled", "enable", "启用" -> true
                 "0", "false", "off", "disabled", "disable", "禁用" -> false
@@ -43,13 +61,17 @@ internal object LyricsPreferenceInput {
             order += source
             if (!enabled) disabled += source
         }
-        return LyricsSourceSelection(order + DEFAULT_SOURCE_ORDER.filterNot { it in order }, disabled)
+        // Sources introduced by a newer version are appended in their default position but stay
+        // disabled until the user explicitly turns them on, so upgrades never start extra requests.
+        val omitted = DEFAULT_SOURCE_ORDER.filterNot { it in order }
+        return LyricsSourceSelection(order + omitted, disabled + omitted)
     }
 
     fun normalize(selection: LyricsSourceSelection): LyricsSourceSelection {
         val listed = selection.order.filter { it != LyricsSource.LOCAL }.distinct()
-        val order = listed + DEFAULT_SOURCE_ORDER.filterNot { it in listed }
-        val disabled = selection.disabled.filter { it in order }.toSet()
+        val omitted = DEFAULT_SOURCE_ORDER.filterNot { it in listed }
+        val order = listed + omitted
+        val disabled = selection.disabled.filter { it in order }.toSet() + omitted
         return LyricsSourceSelection(order, disabled)
     }
 
@@ -58,18 +80,13 @@ internal object LyricsPreferenceInput {
         return normalized.order.joinToString(", ") { "${it.name}=${if (it in normalized.disabled) "0" else "1"}" }
     }
 
-    fun parse(mode: String, qualities: String, sources: String): LyricsPreferences {
-        val quality = parseQualities(qualities)
-        val source = parseLegacySourceOrder(sources)
-        val priorityMode = LyricsPriorityMode.entries.find { it.configValue == mode } ?: error("未知的歌词选择依据")
-        return LyricsPreferences(priorityMode, quality, source)
-    }
-
     private fun resolveSource(name: String): LyricsSource? {
         val trimmed = name.trim()
-        return sourceNames[trimmed.lowercase()] ?: LyricsSource.entries.find {
-            it != LyricsSource.LOCAL && (it.name.equals(trimmed, true) || it.displayName.equals(trimmed, true))
-        }
+        return sourceNames[trimmed.lowercase()] ?: findByEnum(trimmed)
+    }
+
+    private fun findByEnum(name: String): LyricsSource? = LyricsSource.entries.find {
+        it != LyricsSource.LOCAL && (it.name.equals(name, true) || it.displayName.equals(name, true))
     }
 
     private fun <T> values(text: String, label: String, resolve: (String) -> T?): List<T> {

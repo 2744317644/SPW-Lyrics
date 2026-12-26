@@ -11,11 +11,19 @@ data class CandidateScore(
     val durationScore: Double?,
     val versionConflict: Boolean,
     val artistConflict: Boolean = false,
+    val sameRecording: Boolean = false,
+    val isrcMatch: Boolean = false,
+    val isrcConflict: Boolean = false,
+    val platformIdMatch: Boolean = false,
+    val platformIdConflict: Boolean = false,
 ) {
     val passesAutomaticGate: Boolean
         get() {
-            if (versionConflict || artistConflict) return false
+            if (versionConflict || isrcConflict || platformIdConflict) return false
             if (durationScore != null && durationScore < MatchEngine.MIN_DURATION) return false
+            // Localized artist credits can differ even when the recording ID or ISRC matches exactly.
+            if (sameRecording && titleScore >= MatchEngine.STRONG_TITLE) return true
+            if (artistConflict) return false
             val titleAndArtist = titleScore >= MatchEngine.MIN_TITLE &&
                 artistScore != null && artistScore >= MatchEngine.MIN_ARTIST &&
                 score >= MatchEngine.MIN_TOTAL
@@ -29,6 +37,7 @@ data class CandidateScore(
             return titleAndArtist || titleAndAlbum || corroboratedFields
         }
 }
+
 data class MatchDecision(
     val winner: CandidateScore?,
     val ranked: List<CandidateScore>,
@@ -47,6 +56,8 @@ object MatchEngine {
     const val MIN_TITLE_ALBUM_TOTAL = 0.82
     const val MIN_DURATION = 0.60
     const val MIN_GAP = 0.04
+
+    private val ISRC_REGEX = Regex("^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$")
 
     fun score(query: TrackQuery, candidate: LyricsCandidate): CandidateScore {
         val title = TextNormalizer.similarity(query.title, candidate.title)
@@ -74,7 +85,32 @@ object MatchEngine {
         val artistConflict = query.artists.size >= 2 && candidate.artists.size >= 2 && query.artists.any { local ->
             candidate.artists.none { remote -> TextNormalizer.similarity(local, remote) >= MIN_ARTIST }
         }
-        return CandidateScore(candidate, if (conflict || artistConflict) raw - 0.25 else raw, title, artist, album, duration, conflict, artistConflict)
+
+        val localIsrc = normalizeIsrc(query.externalIds)
+        val remoteIsrc = normalizeIsrc(candidate.externalIds)
+        val isrcMatch = localIsrc != null && remoteIsrc != null && localIsrc == remoteIsrc
+        val isrcConflict = localIsrc != null && remoteIsrc != null && localIsrc != remoteIsrc
+
+        val platformIdMatch = hasPlatformIdMatch(query.externalIds, candidate.externalIds)
+        val platformIdConflict = hasPlatformIdConflict(candidate.source, query.externalIds, candidate.externalIds)
+        val sameRecording = !isrcConflict && !platformIdConflict && (platformIdMatch || isrcMatch)
+        val penalized = conflict || artistConflict || isrcConflict || platformIdConflict
+
+        return CandidateScore(
+            candidate = candidate,
+            score = if (penalized) raw - 0.25 else raw,
+            titleScore = title,
+            artistScore = artist,
+            albumScore = album,
+            durationScore = duration,
+            versionConflict = conflict,
+            artistConflict = artistConflict,
+            sameRecording = sameRecording,
+            isrcMatch = isrcMatch,
+            isrcConflict = isrcConflict,
+            platformIdMatch = platformIdMatch,
+            platformIdConflict = platformIdConflict,
+        )
     }
 
     fun decide(
@@ -85,19 +121,54 @@ object MatchEngine {
         if (query.title.isBlank() || (query.artists.isEmpty() && query.album.isBlank())) {
             return MatchDecision(null, emptyList(), false)
         }
-        val ranked = candidates.map { score(query, it) }
-            .sortedWith(
-                compareByDescending<CandidateScore> { it.score }
-                    .thenByDescending { it.candidate.qualityHint?.rank ?: -1 }
-                    .thenBy { it.candidate.remoteId },
-            )
-        val best = ranked.firstOrNull() ?: return MatchDecision(null, ranked, false)
-        if (!accepts(best)) return MatchDecision(null, ranked, false)
-        val second = ranked.drop(1).firstOrNull {
-            accepts(it) && !sameMetadata(best.candidate, it.candidate)
-        }
-        val ambiguous = second != null && best.score - second.score < MIN_GAP
+        val (eligibleRaw, rejectedRaw) = candidates.map { score(query, it) }.partition(accepts)
+        val eligible = eligibleRaw.sortedWith(CANDIDATE_COMPARATOR)
+        val ranked = eligible + rejectedRaw.sortedWith(CANDIDATE_COMPARATOR)
+        val best = eligible.firstOrNull() ?: return MatchDecision(null, ranked, false)
+        val second = eligible.drop(1).firstOrNull { !sameMetadata(best.candidate, it.candidate) }
+        val ambiguous = second != null && !best.sameRecording && best.score - second.score < MIN_GAP
         return MatchDecision(if (ambiguous) null else best, ranked, ambiguous)
+    }
+
+    private fun normalizeIsrc(ids: Map<String, String>): String? =
+        ids.entries.firstOrNull { it.key.equals("isrc", ignoreCase = true) }
+            ?.value
+            ?.replace(Regex("[\\s-]+"), "")
+            ?.uppercase()
+            ?.takeIf(ISRC_REGEX::matches)
+
+    private fun hasPlatformIdMatch(local: Map<String, String>, remote: Map<String, String>): Boolean =
+        local.any { (platform, id) ->
+            !platform.equals("isrc", ignoreCase = true) && id.isNotBlank() &&
+                remote.any { (key, remoteId) -> key.equals(platform, ignoreCase = true) && remoteId == id }
+        }
+
+    /**
+     * Rejects mismatched serviceId globally and mismatched IDs for the candidate's own platform.
+     * Cross-platform IDs listed on aggregate records are not treated as hard conflicts because reissues differ.
+     */
+    private fun hasPlatformIdConflict(
+        source: LyricsSource,
+        local: Map<String, String>,
+        remote: Map<String, String>,
+    ): Boolean {
+        val strictKeys = ownPlatformKeys(source) + "serviceid"
+        return local.any { (platform, id) ->
+            val key = platform.lowercase()
+            key in strictKeys && id.isNotBlank() &&
+                remote.any { (remoteKey, remoteId) ->
+                    remoteKey.equals(platform, ignoreCase = true) && remoteId.isNotBlank() && remoteId != id
+                }
+        }
+    }
+
+    private fun ownPlatformKeys(source: LyricsSource): Set<String> = when (source) {
+        LyricsSource.NETEASE -> setOf("ncmmusicid", "neteaseid")
+        LyricsSource.QQ -> setOf("qqmusicid", "qqmusicmid")
+        LyricsSource.KUGOU -> setOf("kugouhash")
+        LyricsSource.KUWO -> setOf("kuwoid")
+        LyricsSource.APPLE -> setOf("applemusicid")
+        else -> emptySet()
     }
 
     private fun artistSimilarity(query: TrackQuery, candidate: LyricsCandidate): Double? {
@@ -140,4 +211,7 @@ object MatchEngine {
     }
 
     private const val SAME_RECORDING_DURATION_TOLERANCE_MS = 3_000
+    private val CANDIDATE_COMPARATOR = compareByDescending<CandidateScore> { it.sameRecording }
+        .thenByDescending { it.score }
+        .thenBy { it.candidate.remoteId }
 }

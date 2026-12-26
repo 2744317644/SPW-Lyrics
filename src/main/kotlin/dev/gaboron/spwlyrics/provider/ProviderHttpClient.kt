@@ -1,15 +1,44 @@
 package dev.gaboron.spwlyrics.provider
 
+import dev.gaboron.spwlyrics.diagnostics.PluginLog
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.Duration
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 import javax.net.ssl.SSLException
 
+/** Carries HTTP status and parsed Retry-After delay so callers can apply polite backoff. */
+internal class ProviderHttpStatusException(
+    val statusCode: Int,
+    val retryAfterMillis: Long? = null,
+) : IllegalStateException("HTTP $statusCode")
+
+internal fun parseRetryAfterMillis(
+    headerValue: String?,
+    nowEpochMillis: Long = System.currentTimeMillis(),
+): Long? {
+    val trimmed = headerValue?.trim()?.takeIf(String::isNotEmpty) ?: return null
+    if (trimmed.all { it in '0'..'9' }) {
+        val seconds = trimmed.toLongOrNull() ?: return Long.MAX_VALUE
+        return if (seconds > Long.MAX_VALUE / 1_000L) Long.MAX_VALUE else seconds * 1_000L
+    }
+    if (trimmed.startsWith('-') && trimmed.length > 1 && trimmed.substring(1).all { it in '0'..'9' }) return null
+    return runCatching {
+        val targetEpochMillis = ZonedDateTime.parse(trimmed, DateTimeFormatter.RFC_1123_DATE_TIME)
+            .toInstant()
+            .toEpochMilli()
+        (targetEpochMillis - nowEpochMillis).coerceAtLeast(0L)
+    }.getOrNull()
+}
+
 interface ProviderHttp {
     fun get(url: String, headers: Map<String, String> = emptyMap()): String
+    fun getBytes(url: String, headers: Map<String, String> = emptyMap()): ByteArray =
+        get(url, headers).toByteArray(StandardCharsets.ISO_8859_1)
     fun postJson(url: String, body: String, headers: Map<String, String> = emptyMap()): String
     fun postForm(url: String, values: Map<String, String>, headers: Map<String, String> = emptyMap()): String
 }
@@ -29,6 +58,42 @@ class ProviderHttpClient(
         runCatching { directHttpsFallback.get(url, headers) }.getOrElse { fallbackFailure ->
             failure.addSuppressed(fallbackFailure)
             throw failure
+        }
+    }
+
+    override fun getBytes(url: String, headers: Map<String, String>): ByteArray {
+        if (Thread.currentThread().isInterrupted) throw InterruptedException("Provider request cancelled")
+        val started = System.nanoTime()
+        val connection = URI.create(url).toURL().openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = connectTimeoutMs
+            connection.readTimeout = readTimeoutMs
+            connection.instanceFollowRedirects = true
+            connection.useCaches = false
+            connection.setRequestProperty("User-Agent", USER_AGENT)
+            headers.forEach(connection::setRequestProperty)
+            val status = connection.responseCode
+            PluginLog.debug { "HTTP GET(bytes) 状态=$status 响应头耗时=${(System.nanoTime() - started) / 1_000_000}ms" }
+            if (status !in 200..299) {
+                throw ProviderHttpStatusException(
+                    statusCode = status,
+                    retryAfterMillis = parseRetryAfterMillis(connection.getHeaderField("Retry-After")),
+                )
+            }
+            val rawStream = connection.inputStream
+            val stream = if (connection.contentEncoding.equals("gzip", ignoreCase = true)) {
+                GZIPInputStream(rawStream)
+            } else {
+                rawStream
+            }
+            return stream.use { it.readBytes() }
+        } catch (failure: Exception) {
+            PluginLog.taskFailure("HTTP GET(bytes) 请求失败", failure)
+            throw failure
+        } finally {
+            connection.errorStream?.close()
+            connection.disconnect()
         }
     }
 
@@ -77,6 +142,7 @@ class ProviderHttpClient(
         followRedirects: Boolean = true,
     ): String {
         if (Thread.currentThread().isInterrupted) throw InterruptedException("Provider request cancelled")
+        val started = System.nanoTime()
         val connection = URI.create(url).toURL().openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
@@ -95,7 +161,13 @@ class ProviderHttpClient(
             }
 
             val status = connection.responseCode
-            check(status in 200..299) { "HTTP $status" }
+            PluginLog.debug { "HTTP $method 状态=$status 响应头耗时=${(System.nanoTime() - started) / 1_000_000}ms" }
+            if (status !in 200..299) {
+                throw ProviderHttpStatusException(
+                    statusCode = status,
+                    retryAfterMillis = parseRetryAfterMillis(connection.getHeaderField("Retry-After")),
+                )
+            }
             val rawStream = connection.inputStream
             val stream = if (connection.contentEncoding.equals("gzip", ignoreCase = true)) {
                 GZIPInputStream(rawStream)

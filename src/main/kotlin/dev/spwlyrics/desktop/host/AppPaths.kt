@@ -8,6 +8,7 @@ internal class AppPaths private constructor(val root: Path) {
     val cache: Path = root.resolve("cache")
     val amllIndex: Path = cache.resolve("AMLL 索引")
     val lrcShare: Path = cache.resolve("LrcShare 目录")
+    val lunaBeatIndex: Path = cache.resolve("LunaBeat 索引")
     val delays: Path = root.resolve("歌词延迟")
     val uiState: Path = root.resolve("界面状态.properties")
     val decoderCache: Path = root.resolve("音频解码器")

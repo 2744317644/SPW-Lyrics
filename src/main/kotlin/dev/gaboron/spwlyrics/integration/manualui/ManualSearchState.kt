@@ -4,6 +4,7 @@ import dev.gaboron.spwlyrics.domain.CandidateScore
 import dev.gaboron.spwlyrics.domain.LyricsDocument
 import dev.gaboron.spwlyrics.domain.LyricsPart
 import dev.gaboron.spwlyrics.domain.LyricsPlaybackContent
+import dev.gaboron.spwlyrics.domain.LyricsPreferences
 import dev.gaboron.spwlyrics.domain.LyricsSource
 import dev.gaboron.spwlyrics.domain.TrackQuery
 import dev.gaboron.spwlyrics.domain.ProviderSearchStatus
@@ -20,9 +21,11 @@ internal data class ManualSearchState(
     val automatic: CandidateScore? = null,
     val applied: CandidateScore? = null,
     val appliedContent: LyricsPlaybackContent = LyricsPlaybackContent(),
+    val currentDocument: LyricsDocument? = null,
+    val currentMainAgent: String = "v1",
     val automaticDocument: LyricsDocument? = null,
     val matchingAutomatic: Boolean = false,
-    val sourceStatuses: Map<LyricsSource, ProviderSearchStatus> = ProviderSearchStatus.unchecked(),
+    val sourceStatuses: Map<LyricsSource, ProviderSearchStatus> = ProviderSearchStatus.unchecked(LyricsPreferences.DEFAULT_ENABLED_SOURCES),
     val selected: CandidateScore? = null,
     val document: LyricsDocument? = null,
     val lyricsMetadata: Map<String, List<String>> = emptyMap(),

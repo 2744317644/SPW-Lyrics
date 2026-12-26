@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import dev.gaboron.spwlyrics.application.ManualLyricsSelection
 import dev.gaboron.spwlyrics.domain.CandidateScore
 import dev.gaboron.spwlyrics.domain.LyricsCandidate
+import dev.gaboron.spwlyrics.domain.LyricsDocument
 import dev.gaboron.spwlyrics.domain.LyricsPart
 import dev.gaboron.spwlyrics.domain.LyricsPlaybackContent
 import dev.gaboron.spwlyrics.domain.LyricsSource
@@ -16,6 +17,8 @@ import dev.gaboron.spwlyrics.domain.TrackQuery
 import dev.gaboron.spwlyrics.domain.availableParts
 import dev.gaboron.spwlyrics.codec.TtmlVocalParts
 import dev.gaboron.spwlyrics.codec.LyricsMetadataReader
+import dev.gaboron.spwlyrics.codec.LyricsTimingOffset
+import dev.gaboron.spwlyrics.codec.selectParts
 import dev.gaboron.spwlyrics.storage.LyricsDelaySettings
 import java.awt.EventQueue
 import java.util.concurrent.Executors
@@ -23,10 +26,17 @@ import java.util.concurrent.Future
 
 /** Owns asynchronous requests and presentation state; domain rules stay behind operations. */
 internal class ManualSearchController(private val operations: ManualSearchOperations, initialState: ManualSearchState? = null) : AutoCloseable {
-    var state by mutableStateOf(initialState ?: ManualSearchState(
-        sort = CandidateColumn.entries.firstOrNull { it.name == operations.candidateSort() } ?: CandidateColumn.PREFERENCE,
-        source = LyricsSource.entries.firstOrNull { it.name == operations.searchSource() },
-    ))
+    var enabledSources by mutableStateOf(orderedVisibleSources(operations.enabledSources()))
+        private set
+    var state by mutableStateOf(initialState ?: run {
+        val visible = orderedVisibleSources(operations.enabledSources())
+        val savedSource = LyricsSource.entries.firstOrNull { it.name == operations.searchSource() }
+        ManualSearchState(
+            sort = CandidateColumn.entries.firstOrNull { it.name == operations.candidateSort() } ?: CandidateColumn.PREFERENCE,
+            source = savedSource?.takeIf { it in visible },
+            sourceStatuses = ProviderSearchStatus.unchecked(visible),
+        )
+    })
         private set
     var defaultContent by mutableStateOf(operations.defaultContentMode().content)
         private set
@@ -82,7 +92,9 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         trackRead = submit({ trackGeneration == generation }, {
             val current = operations.currentQuery()
             if (current != null && current == previous) return@submit null
-            TrackRead(current, current?.let(operations::delay) ?: 0, current?.let(operations::applied))
+            val currentDoc = current?.let { runCatching { operations.currentLyrics(it) }.getOrNull() }
+            val currentMainAgent = currentDoc?.let { runCatching { TtmlVocalParts.mainAgent(it) }.getOrNull() } ?: "v1"
+            TrackRead(current, current?.let(operations::delay) ?: 0, current?.let(operations::applied), currentDoc, currentMainAgent)
         }, { loaded ->
             if (loaded == null) {
                 state = state.copy(readingTrack = false)
@@ -95,6 +107,8 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
                 delayText = loaded.delay.toString(), savedDelay = loaded.delay,
                 applied = query?.let { loaded.applied?.let { selection -> MatchEngine.score(query, selection.candidate) } },
                 appliedContent = loaded.applied?.content ?: LyricsPlaybackContent(),
+                currentDocument = loaded.currentDocument,
+                currentMainAgent = loaded.currentMainAgent,
                 source = state.source, sort = state.sort, typeFilter = state.typeFilter, readingTrack = false,
                 status = if (query == null) "请先播放歌曲，再点击“刷新歌曲”。" else "正在搜索…",
             )
@@ -102,7 +116,13 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         }, { state = state.copy(readingTrack = false); reportFailure(it) })
     }
 
-    private data class TrackRead(val query: TrackQuery?, val delay: Int, val applied: ManualLyricsSelection?)
+    private data class TrackRead(
+        val query: TrackQuery?,
+        val delay: Int,
+        val applied: ManualLyricsSelection?,
+        val currentDocument: LyricsDocument?,
+        val currentMainAgent: String,
+    )
 
     fun keywords(value: String) {
         if (value != state.keywords) { invalidateSearch(); state = state.copy(keywords = value) }
@@ -132,12 +152,15 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         state = state.copy(typeFilter = value)
     }
 
+    private fun orderedVisibleSources(raw: Set<LyricsSource>): List<LyricsSource> =
+        LyricsSource.entries.filter { it != LyricsSource.LOCAL && it in raw }
+
     private fun invalidateSearch() {
         inspection?.cancel(true)
         searchGeneration++
         previewGeneration++
         state = state.copy(candidates = emptyList(), selected = null, document = null, lyricsMetadata = emptyMap(),
-            searching = false, previewing = false, searched = false, sourceStatuses = ProviderSearchStatus.unchecked(),
+            searching = false, previewing = false, searched = false, sourceStatuses = ProviderSearchStatus.unchecked(enabledSources),
             status = "搜索条件已更改，请点击搜索。", error = false)
     }
     fun delayText(value: String) {
@@ -155,33 +178,15 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         val keywords = state.keywords.trim()
         if (keywords.isEmpty()) { status("请输入搜索关键词。", true); return }
         val source = state.source
-        val disabled = operations.disabledSources()
-        if (source != null && source in disabled) {
+        if (source == null && enabledSources.isEmpty()) {
             inspection?.cancel(true)
             searchGeneration++
             previewGeneration++
             state = state.copy(candidates = emptyList(), selected = null, document = null, lyricsMetadata = emptyMap(),
                 searching = false, previewing = false, searched = true, error = true,
-                sourceStatuses = ProviderSearchStatus.unchecked().let { statuses ->
-                    if (source in statuses) statuses + (source to ProviderSearchStatus(source, ProviderSearchPhase.NOT_CHECKED, "已在设置中禁用，不参与歌词匹配。")) else statuses
-                },
-                status = "“${source.displayName}”已在设置中禁用，请先在设置中启用或选择其他来源。")
-            return
-        }
-        if (source == null && LyricsSource.entries.filter { it != LyricsSource.LOCAL && it.hasLyrics }.all { it in disabled }) {
-            inspection?.cancel(true)
-            searchGeneration++
-            previewGeneration++
-            state = state.copy(candidates = emptyList(), selected = null, document = null, lyricsMetadata = emptyMap(),
-                searching = false, previewing = false, searched = true, error = true,
-                sourceStatuses = ProviderSearchStatus.unchecked().mapValues { (item, status) ->
-                    if (item in disabled) ProviderSearchStatus(item, ProviderSearchPhase.NOT_CHECKED, "已在设置中禁用，不参与歌词匹配。") else status
-                },
+                sourceStatuses = ProviderSearchStatus.unchecked(),
                 status = "所有歌词来源均已在设置中禁用，请先在设置中启用至少一个来源。")
             return
-        }
-        val disabledStatuses = disabled.filter { it != LyricsSource.LOCAL }.associateWith {
-            ProviderSearchStatus(it, ProviderSearchPhase.NOT_CHECKED, "已在设置中禁用，不参与本次歌词匹配。")
         }
         val generation = ++searchGeneration
         var searchRunning = false
@@ -189,7 +194,7 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         inspection?.cancel(true)
         previewGeneration++
         state = state.copy(candidates = emptyList(), selected = null, document = null, lyricsMetadata = emptyMap(),
-            sourceStatuses = ProviderSearchStatus.unchecked() + disabledStatuses,
+            sourceStatuses = ProviderSearchStatus.unchecked(enabledSources),
             searching = true, previewing = false, searched = false, status = "正在搜索…", error = false)
         refreshAutomatic(query)
         lateinit var reportStatus: (ProviderSearchStatus) -> Unit
@@ -217,7 +222,7 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         }
         reportStatus = { update ->
             EventQueue.invokeLater {
-                if (!closed && searchGeneration == generation) {
+                if (!closed && searchGeneration == generation && update.source in enabledSources) {
                     state = state.copy(sourceStatuses = state.sourceStatuses + (update.source to update))
                     if (update.resultsChanged) {
                         if (searchRunning) refreshPending = true else loadResults()
@@ -280,6 +285,20 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         if (!closed) defaultContent = operations.defaultContentMode().content
     }
 
+    fun reloadEnabledSources() {
+        if (closed) return
+        val visible = orderedVisibleSources(operations.enabledSources())
+        enabledSources = visible
+        val activeSource = state.source?.takeIf { it in visible }
+        if (activeSource != state.source) {
+            invalidateSearch()
+            state = state.copy(source = null, sourceStatuses = ProviderSearchStatus.unchecked(visible))
+        } else {
+            val filteredStatuses = state.sourceStatuses.filterKeys { it in visible }
+            state = state.copy(sourceStatuses = ProviderSearchStatus.unchecked(visible) + filteredStatuses)
+        }
+    }
+
     fun apply(parts: Set<LyricsPart> = defaultContent.parts) {
         val query = state.query ?: return
         val selected = state.selected ?: return
@@ -290,14 +309,22 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         if (!candidate.source.hasLyrics || !state.canMutate || selectedContent.parts.isEmpty()) return
         if (state.appliedContentIn(available) == selectedContent) return
         mutate("歌词已应用并保存为当前歌曲的手动选择。", action = { operations.apply(query, candidate, content) }) {
-            state = state.copy(applied = selected, appliedContent = content)
+            val appliedDoc = state.document?.selectParts(selectedContent.parts)?.let {
+                if (state.savedDelay != 0) LyricsTimingOffset.shift(it, state.savedDelay) else it
+            }
+            state = state.copy(
+                applied = selected,
+                appliedContent = content,
+                currentDocument = appliedDoc ?: state.currentDocument,
+                currentMainAgent = if (appliedDoc != null) state.previewMainAgent else state.currentMainAgent,
+            )
         }
     }
 
     fun useLocal() {
         val query = state.query ?: return
         mutate("已切回 SPW 本地歌词流程。", action = { operations.useLocal(query) }) {
-            state = state.copy(applied = null)
+            state = state.copy(applied = null, currentDocument = null)
         }
     }
 
@@ -305,14 +332,14 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         if (closed || state.query?.path != path) return
         // An earlier apply request must not restore its badge after a later file write.
         if (state.mutating) trackGeneration++
-        state = state.copy(applied = null, mutating = false)
+        state = state.copy(applied = null, currentDocument = null, mutating = false)
         resumeFollowingPlayback()
     }
 
     fun useAutomatic() {
         val query = state.query ?: return
         mutate("已清除手动选择，正在重新自动匹配。", action = { operations.useAutomatic(query) }) {
-            state = state.copy(applied = null)
+            state = state.copy(applied = null, currentDocument = null)
         }
     }
 
@@ -321,9 +348,16 @@ internal class ManualSearchController(private val operations: ManualSearchOperat
         val query = state.query ?: return
         val value = if (reset) 0 else state.delayValue ?: return invalidDelay()
         if (reset) state = state.copy(delayText = "0")
+        var updatedCurrent: LyricsDocument? = null
+        var updatedMainAgent = "v1"
         mutate("已保存本曲延迟：$value ms；未刷新时可切歌后再切回。", {
-            operations.setDelay(query, value)
-        }) { state = state.copy(savedDelay = value) }
+            operations.setDelay(query, value).also { ok ->
+                if (ok) {
+                    updatedCurrent = runCatching { operations.currentLyrics(query) }.getOrNull()
+                    updatedMainAgent = updatedCurrent?.let { runCatching { TtmlVocalParts.mainAgent(it) }.getOrNull() } ?: "v1"
+                }
+            }
+        }) { state = state.copy(savedDelay = value, currentDocument = updatedCurrent, currentMainAgent = updatedMainAgent) }
     }
 
     fun editMetadata() {

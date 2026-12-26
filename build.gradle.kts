@@ -21,6 +21,8 @@ dependencies {
     implementation("io.github.moriafly:salt-ui:3.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
+    implementation("org.eclipse.jetty:jetty-server:12.1.16")
+    implementation("org.slf4j:slf4j-nop:2.0.20")
     implementation("com.github.houbb:opencc4j:1.14.0")
     implementation("net.jthink:jaudiotagger:3.0.1")
     implementation("net.java.dev.jna:jna:5.18.1")

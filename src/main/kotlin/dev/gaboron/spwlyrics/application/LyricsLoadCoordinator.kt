@@ -340,7 +340,7 @@ class LyricsLoadCoordinator(
         if (automaticWasSuperseded(query)) return@synchronized
         if (result.selectionKey != resolver.selectionKey()) return@synchronized
         val cached = cache.getLyrics(query)?.takeIf { it.selectionKey == result.selectionKey }
-        if (cached != null && !resolver.canReplace(cached.document, result.document)) return@synchronized
+        if (cached != null && !resolver.canReplace(query, resolvedFromCache(query, cached), result)) return@synchronized
         if (cached?.document == result.document) return@synchronized
         val resolved = resolver.toCache(result)
         cache.putLyrics(query, resolved)
@@ -353,7 +353,7 @@ class LyricsLoadCoordinator(
     }
 
     private fun startQualityUpgradeIfNeeded(query: TrackQuery, resolved: ResolvedLyrics) {
-        if (!resolver.shouldUpgrade(resolved.document)) return
+        if (!resolver.shouldUpgrade(resolved.document, query.durationMs)) return
         if (tasks.contains(upgradeKey(query)) || !qualityUpgradeAttempts.allow(query.key, force = false)) return
         tasks.start(upgradeKey(query)) { isActive ->
             if (automaticWasSuperseded(query)) return@start
@@ -361,7 +361,7 @@ class LyricsLoadCoordinator(
             if (!isActive() || automaticWasSuperseded(query)) return@start
             val cached = cache.getLyrics(query) ?: return@start
             if (cached.document != resolved.document) return@start
-            if (upgraded != null && resolver.canReplace(cached.document, upgraded.document)) {
+            if (upgraded != null && resolver.canReplace(query, resolvedFromCache(query, cached), upgraded)) {
                 applyAutomaticResult(query, upgraded, isActive)
             }
         }
@@ -370,7 +370,7 @@ class LyricsLoadCoordinator(
     private fun upgradeKey(query: TrackQuery): String = "${query.key}/upgrade"
 
     private fun resolvedFromCache(query: TrackQuery, cached: CachedLyrics): ResolvedLyrics = ResolvedLyrics(
-        candidate = LyricsCandidate(
+        candidate = cached.candidate ?: LyricsCandidate(
             source = cached.document.source,
             remoteId = "",
             title = query.title,
@@ -380,6 +380,7 @@ class LyricsLoadCoordinator(
             externalIds = query.externalIds,
         ),
         document = cached.document,
+        selectionKey = cached.selectionKey,
     )
 
     private fun recordAutomaticFailure(query: TrackQuery) {

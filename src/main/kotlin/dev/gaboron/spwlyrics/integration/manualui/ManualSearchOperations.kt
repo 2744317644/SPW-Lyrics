@@ -5,6 +5,7 @@ import dev.gaboron.spwlyrics.application.ManualLyricsSelection
 import dev.gaboron.spwlyrics.domain.CandidateScore
 import dev.gaboron.spwlyrics.domain.LyricsCandidate
 import dev.gaboron.spwlyrics.domain.LyricsContentMode
+import dev.gaboron.spwlyrics.domain.LyricsPreferences
 import dev.gaboron.spwlyrics.domain.LyricsSource
 import dev.gaboron.spwlyrics.domain.LyricsDocument
 import dev.gaboron.spwlyrics.domain.LyricsPlaybackContent
@@ -21,7 +22,9 @@ internal interface ManualSearchOperations {
     /** Sources switched off in settings; disabled sources never take part in matching. */
     fun disabledSources(): Set<LyricsSource> = emptySet()
     fun defaultContentMode(): LyricsContentMode = LyricsContentMode.DEFAULT
+    fun enabledSources(): Set<LyricsSource> = LyricsPreferences.DEFAULT_ENABLED_SOURCES
     fun applied(query: TrackQuery): ManualLyricsSelection?
+    fun currentLyrics(query: TrackQuery): LyricsDocument? = null
     fun search(query: TrackQuery, keywords: String, source: LyricsSource?,
         onStatus: (ProviderSearchStatus) -> Unit): List<CandidateScore>
     fun preview(candidate: LyricsCandidate): ResolvedLyrics?

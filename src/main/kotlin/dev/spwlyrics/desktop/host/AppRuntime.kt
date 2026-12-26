@@ -42,13 +42,18 @@ import dev.gaboron.spwlyrics.integration.workspace.LyricsToolPage
 import dev.gaboron.spwlyrics.provider.AmllProvider
 import dev.gaboron.spwlyrics.provider.AppleMusicProvider
 import dev.gaboron.spwlyrics.provider.KugouMusicProvider
+import dev.gaboron.spwlyrics.provider.KuwoMusicProvider
 import dev.gaboron.spwlyrics.provider.LocalLyricsProvider
 import dev.gaboron.spwlyrics.provider.LrcShareProvider
+import dev.gaboron.spwlyrics.provider.LrclibProvider
+import dev.gaboron.spwlyrics.provider.LunaBeatProvider
 import dev.gaboron.spwlyrics.provider.MusicBrainzProvider
 import dev.gaboron.spwlyrics.provider.NeteaseMusicProvider
+import dev.gaboron.spwlyrics.provider.PetitLyricsProvider
 import dev.gaboron.spwlyrics.provider.ProviderHttpClient
 import dev.gaboron.spwlyrics.provider.QqMusicProvider
 import dev.gaboron.spwlyrics.provider.SodaMusicProvider
+import dev.gaboron.spwlyrics.provider.UnisonProvider
 import dev.gaboron.spwlyrics.storage.AudioMetadataSnapshot
 import dev.gaboron.spwlyrics.storage.FileLyricsCache
 import dev.gaboron.spwlyrics.storage.FileLyricsDelaySettings
@@ -73,6 +78,7 @@ import java.util.concurrent.ScheduledExecutorService
  * scanner and this window, which keeps the domain/provider/UI packages untouched.
  */
 private const val MAX_SIDECAR_BYTES = 2_000_000L
+private const val APP_VERSION = "1.0.0"
 
 internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoCloseable {
 
@@ -160,12 +166,17 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
             indexHttp = amllIndexHttp,
         )
         providers += QqMusicProvider(http)
+        providers += LrclibProvider(http, APP_VERSION)
+        providers += LunaBeatProvider(paths.lunaBeatIndex, amllHttp, indexHttp = amllIndexHttp)
         providers += KugouMusicProvider(http)
+        providers += UnisonProvider(http)
         providers += NeteaseMusicProvider(http)
         providers += SodaMusicProvider(http)
+        providers += KuwoMusicProvider(http)
         providers += AppleMusicProvider(http)
+        providers += PetitLyricsProvider(http)
         providers += LrcShareProvider(lrcShareHttp, paths.lrcShare)
-        providers += MusicBrainzProvider(http)
+        providers += MusicBrainzProvider(http, APP_VERSION)
         providers += LocalLyricsProvider()
 
         resolver = LyricsResolver(providers, preferences = { settings.lyricsPreferences() })
@@ -253,6 +264,8 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
             override fun saveSearchSource(value: String?): Boolean = uiState.rememberSearchSource(value)
 
             override fun disabledSources(): Set<LyricsSource> = settings.sourceSelection().disabled
+
+            override fun enabledSources(): Set<LyricsSource> = settings.lyricsPreferences().enabledSources
 
             override fun defaultContentMode(): LyricsContentMode = settings.defaultLyricsContent()
 
@@ -555,6 +568,7 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
     )
 
     private fun onSelectionChanged() {
+        EventQueue.invokeLater { workspace.session?.manual?.reloadEnabledSources() }
         requestReload()
         runCatching { precache.trackChanged(currentTrack?.query ?: TrackQuery("", emptyList(), ""), force = true) }
     }
