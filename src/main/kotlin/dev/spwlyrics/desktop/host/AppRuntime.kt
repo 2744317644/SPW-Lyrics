@@ -134,6 +134,8 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
         private set
     var toast by mutableStateOf<String?>(null)
         private set
+    var automaticLyricsFailure by mutableStateOf<String?>(null)
+        private set
     var darkTheme by mutableStateOf(false)
         private set
     var librarySortOrder by mutableStateOf(LibrarySortOrder.TITLE_ASCENDING)
@@ -187,6 +189,12 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
             resolver = resolver,
             refreshBridge = refreshBridge,
             notify = ::notify,
+            onAutomaticFailure = { query, message ->
+                EventQueue.invokeLater { if (isCurrent(query)) automaticLyricsFailure = message }
+            },
+            onLyricsAvailable = { query ->
+                EventQueue.invokeLater { if (isCurrent(query)) automaticLyricsFailure = null }
+            },
             executor = Executors.newFixedThreadPool(4) { task ->
                 Thread(task, "lyrics-editor-worker").apply { isDaemon = true }
             },
@@ -466,6 +474,7 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
             return
         }
         currentTrack = track
+        automaticLyricsFailure = null
         requestReload()
     }
 
@@ -475,6 +484,7 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
         settings.activeTrackPath = track.path.toString()
         durations[track.path.toString()] = durationOf(track)
         if (previous?.query?.key != track.query.key) {
+            automaticLyricsFailure = null
             requestReload()
             runCatching { precache.trackChanged(track.query, force = true) }
         }
@@ -523,7 +533,8 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
     }
 
     fun notify(message: String) {
-        toast = message
+        if (EventQueue.isDispatchThread()) toast = message
+        else EventQueue.invokeLater { toast = message }
     }
 
     fun dismissToast() {

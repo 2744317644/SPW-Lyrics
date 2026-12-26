@@ -113,7 +113,9 @@ internal fun MainScreen(runtime: AppRuntime) {
     // Salt's Surface is only a semantics/structure wrapper and does not paint a background.
     // Salt's dark subBackground is translucent white, so without this opaque base the window's
     // white default background shows through and makes the whole dark theme look washed out.
-    Surface(Modifier.fillMaxSize().background(SaltTheme.colors.background)) {
+    // Do not propagate the full-window minimum size to the overlay children: ToastHost's Card
+    // would otherwise be forced to fill the whole window and hide the editor behind a white sheet.
+    Surface(Modifier.fillMaxSize().background(SaltTheme.colors.background), propagateMinConstraints = false) {
         Row(Modifier.fillMaxSize()) {
             Sidebar(runtime, Modifier.width(304.dp).fillMaxHeight())
             VerticalHairline(SaltTheme.colors.stroke)
@@ -199,6 +201,22 @@ private fun PageHeader(runtime: AppRuntime, session: LyricsWorkspaceSession) {
             LyricsToolPage.BATCH -> "选择多首歌曲，批量匹配歌词或写入元数据。"
         }
         Text(hint, style = SaltTheme.textStyles.sub, color = SaltTheme.colors.subText)
+        runtime.automaticLyricsFailure?.let { failure ->
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DesktopIcon(DesktopGlyph.Warning, SaltTheme.colors.error)
+                Text(
+                    failure,
+                    style = SaltTheme.textStyles.sub,
+                    color = SaltTheme.colors.error,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

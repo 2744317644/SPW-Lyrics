@@ -31,6 +31,10 @@ class LyricsLoadCoordinator(
     private val resolver: LyricsResolver,
     private val refreshBridge: LyricsRefreshBridge,
     private val notify: (String) -> Unit = {},
+    /** Automatic matching failures are shown in the host UI instead of a transient toast. */
+    private val onAutomaticFailure: (TrackQuery, String) -> Unit = { _, message -> notify(message) },
+    /** Called when the current track gains lyrics (local, cached, automatic or manual). */
+    private val onLyricsAvailable: (TrackQuery) -> Unit = {},
     private val executor: ExecutorService = Executors.newFixedThreadPool(4) { task ->
         Thread(task, "spw-lyrics-worker").apply { isDaemon = true }
     },
@@ -120,17 +124,22 @@ class LyricsLoadCoordinator(
                     selectionRevision++
                     tasks.cancel(query.key)
                     tasks.cancel(upgradeKey(query))
+                    onLyricsAvailable(query)
                     return@synchronized render(query, local)
                 }
             } else if (override?.candidate == null) {
                 // Reuse the local TTML document if SPW also invokes its after-missing hook.
-                localLyrics.get()?.takeIf { it.first == query.key }?.let { return@synchronized render(query, it.second) }
+                localLyrics.get()?.takeIf { it.first == query.key }?.let {
+                    onLyricsAvailable(query)
+                    return@synchronized render(query, it.second)
+                }
             }
             if (override?.local == true) return@synchronized followHost(query)
             val automaticLoadAllowed = replacementPolicy.allowsAutomaticLoad(phase)
             if (override?.candidate == null && !automaticLoadAllowed) return@synchronized followHost(query)
             cache.getLyrics(query)?.takeIf { usableCache(it, override?.candidate) }?.let { cached ->
                 notifiedFailures.remove(query.key)
+                onLyricsAvailable(query)
                 if (override?.candidate == null && !tasks.contains(query.key)) {
                     startQualityUpgradeIfNeeded(query, resolvedFromCache(query, cached))
                 }
@@ -190,6 +199,7 @@ class LyricsLoadCoordinator(
             playbackRendering = rendering
             offer(query, rendering.playback.document)
             notifiedFailures.remove(query.key)
+            onLyricsAvailable(query)
             refreshOrNotify(query)
         }
         return true
@@ -205,6 +215,7 @@ class LyricsLoadCoordinator(
             cache.putOverride(query, ManualOverride(local = true))
             cache.clearSavedLyrics(query)
             notifiedFailures.remove(query.key)
+            onLyricsAvailable(query)
             output?.followHost(query)
             refreshOrNotify(query)
         }
@@ -252,6 +263,7 @@ class LyricsLoadCoordinator(
                 tasks.cancel(upgradeKey(active))
                 localLyrics.set(null)
                 output?.withdraw(active)
+                onLyricsAvailable(active)
                 refreshOrNotify(active)
             }
         }
@@ -287,6 +299,7 @@ class LyricsLoadCoordinator(
                         if (query.isExternalPlayback && !isCurrent(query)) return@start
                         cache.putLyrics(query, cached)
                         notifiedFailures.remove(query.key)
+                        onLyricsAvailable(query)
                         if (current.get()?.key == query.key) {
                             playbackRendering = rendering
                             offer(query, rendering.playback.document)
@@ -332,6 +345,7 @@ class LyricsLoadCoordinator(
         val resolved = resolver.toCache(result)
         cache.putLyrics(query, resolved)
         notifiedFailures.remove(query.key)
+        onLyricsAvailable(query)
         if (current.get()?.key == query.key) {
             offer(query, playbackLyrics(resolved, defaultContentMode().content).document)
             refreshOrNotify(query)
@@ -378,7 +392,7 @@ class LyricsLoadCoordinator(
 
     private fun notifyAutomaticFailure(query: TrackQuery) {
         if (isCurrent(query) && notifiedFailures.add(query.key)) {
-            notify("自动加载歌词失败；可从播放器“更多 → 手动搜索歌词”重新搜索。")
+            onAutomaticFailure(query, "自动加载歌词失败；可从顶部“歌词搜索”页签手动搜索歌词。")
         }
     }
 
