@@ -33,6 +33,7 @@ import dev.gaboron.spwlyrics.integration.LocalTtmlLyricsLoader
 import dev.gaboron.spwlyrics.integration.metadataui.MetadataFilePicker
 import dev.gaboron.spwlyrics.integration.SpwTimingAudioDecoder
 import dev.gaboron.spwlyrics.integration.manualui.ManualSearchOperations
+import dev.gaboron.spwlyrics.integration.metadataui.LyricsImportDefaults
 import dev.gaboron.spwlyrics.integration.metadataui.MetadataEditorOperations
 import dev.gaboron.spwlyrics.integration.tutorialui.TutorialKind
 import dev.gaboron.spwlyrics.integration.tutorialui.TutorialPreferences
@@ -335,6 +336,8 @@ internal class AppRuntime(val paths: AppPaths = AppPaths.default()) : AutoClosea
             override fun openSearch(query: TrackQuery) {
                 EventQueue.invokeLater { workspace.searchMetadata(query) }
             }
+
+            override fun importDefaults(): LyricsImportDefaults = settings.importDefaults()
         }
 
         workspace = LyricsWorkspace(

@@ -44,6 +44,8 @@ internal interface MetadataEditorOperations {
     fun chooseCoverFile(): Path?
     fun afterSave(snapshot: AudioMetadataSnapshot, lyricsChanged: Boolean)
     fun openSearch(query: TrackQuery)
+    /** Default checkboxes for the online import review; hosts may override with saved preferences. */
+    fun importDefaults(): LyricsImportDefaults = LyricsImportDefaults.ALL
 }
 
 /** All state transitions occur on the event thread; file IO and parsing run on dedicated workers. */
@@ -300,7 +302,13 @@ internal class MetadataEditorController(
         )
 
     private fun beginImport(pending: OnlineMetadataImport) {
-        state = state.copy(onlineImport = pending.selectFor(state.draft), importId = ++importGeneration,
+        val defaults = operations.importDefaults()
+        val selected = pending.selectFor(state.draft)
+        val initial = selected.copy(
+            lyricsSelected = selected.lyricsSelected && defaults.lyrics,
+            lyricsParts = selected.lyricsParts.filterTo(linkedSetOf(), defaults::allows),
+        )
+        state = state.copy(onlineImport = initial, importId = ++importGeneration,
             status = "勾选即替换，未勾选即保留。默认仅补充空项；应用到草稿后再核对并写入歌曲文件。")
     }
 
@@ -313,7 +321,12 @@ internal class MetadataEditorController(
 
     fun selectImportPreset(onlyMissing: Boolean) {
         val pending = state.onlineImport ?: return
-        if (!closed && !state.busy) state = state.copy(onlineImport = pending.selectFor(state.draft, onlyMissing))
+        if (!closed && !state.busy) {
+            val selected = pending.selectFor(state.draft, onlyMissing)
+            state = state.copy(onlineImport = selected.copy(
+                lyricsSelected = selected.lyricsSelected && operations.importDefaults().lyrics,
+            ))
+        }
     }
 
     fun selectCoverImport() {

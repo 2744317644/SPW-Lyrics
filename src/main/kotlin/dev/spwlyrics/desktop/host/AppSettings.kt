@@ -5,6 +5,7 @@ import dev.gaboron.spwlyrics.domain.LyricsContentMode
 import dev.gaboron.spwlyrics.domain.LyricsPreferenceInput
 import dev.gaboron.spwlyrics.domain.LyricsPreferences
 import dev.gaboron.spwlyrics.domain.LyricsSourceSelection
+import dev.gaboron.spwlyrics.integration.metadataui.LyricsImportDefaults
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -22,6 +23,13 @@ internal enum class LibrarySortOrder(val storageValue: String) {
         fun fromStorage(value: String?): LibrarySortOrder =
             entries.firstOrNull { it.storageValue == value } ?: TITLE_ASCENDING
     }
+}
+
+/** Persistent defaults for the checkboxes shown when an online metadata import is reviewed. */
+internal enum class LyricsImportOption(val storageKey: String) {
+    LYRICS("import_lyrics_default"),
+    TRANSLATION("import_translation_default"),
+    ROMANIZATION("import_romanization_default"),
 }
 
 /**
@@ -105,6 +113,21 @@ internal class AppSettings private constructor(
 
     fun setDefaultLyricsContent(value: LyricsContentMode) =
         write(mapOf(KEY_CONTENT to value.configValue)).also { if (it) onContentChanged() }
+
+    /** All three default to true so an untouched installation behaves exactly as before. */
+    fun importDefaults(): LyricsImportDefaults = LyricsImportDefaults(
+        lyrics = storedImportDefault(LyricsImportOption.LYRICS),
+        translation = storedImportDefault(LyricsImportOption.TRANSLATION),
+        romanization = storedImportDefault(LyricsImportOption.ROMANIZATION),
+    )
+
+    fun setImportDefault(option: LyricsImportOption, enabled: Boolean): Boolean {
+        if (storedImportDefault(option) == enabled) return true
+        return write(mapOf(option.storageKey to enabled.toString()))
+    }
+
+    private fun storedImportDefault(option: LyricsImportOption): Boolean =
+        values.getProperty(option.storageKey, "true").toBoolean()
 
     /** Persists a reordered or toggled source list immediately; disabled rows keep their position. */
     fun setSourceSelection(selection: LyricsSourceSelection): Boolean {

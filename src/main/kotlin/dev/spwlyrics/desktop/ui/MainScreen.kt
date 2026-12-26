@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -77,6 +78,7 @@ import dev.gaboron.spwlyrics.integration.workspace.ManualTutorialPage
 import dev.gaboron.spwlyrics.integration.workspace.MetadataTutorialPage
 import dev.spwlyrics.desktop.host.AppRuntime
 import dev.spwlyrics.desktop.host.LibrarySortOrder
+import dev.spwlyrics.desktop.host.LyricsImportOption
 import dev.spwlyrics.desktop.host.LibraryTrack
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -165,11 +167,20 @@ private fun TopBar(runtime: AppRuntime, onOpenSettings: () -> Unit) {
             )
         }
         Button(
-            text = "设置",
             onClick = onOpenSettings,
             appearance = ButtonAppearance.Subtle,
-            size = ControlSize.Small,
-        )
+            size = ControlSize.Large,
+        ) {
+            val ink = LocalContentColor.current
+            DesktopIcon(DesktopGlyph.Settings, ink, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "设置",
+                style = SaltTheme.textStyles.main.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
+                color = ink,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -468,6 +479,7 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
     val settings = runtime.settings
     var policy by remember { mutableStateOf(settings.automaticReplacementPolicy()) }
     var content by remember { mutableStateOf(settings.defaultLyricsContent()) }
+    var importDefaults by remember { mutableStateOf(settings.importDefaults()) }
     var sourceSelection by remember { mutableStateOf(settings.sourceSelection()) }
     var message by remember { mutableStateOf<String?>(null) }
     DesktopDialog(onDismiss) {
@@ -498,6 +510,30 @@ private fun SettingsDialog(runtime: AppRuntime, onDismiss: () -> Unit) {
                     }, contentLabel(option))
                 }
             }
+
+            SettingsGroup("导入歌词时的默认选项") {
+                ItemSwitcher(importDefaults.lyrics, { enabled ->
+                    if (settings.setImportDefault(LyricsImportOption.LYRICS, enabled)) {
+                        importDefaults = importDefaults.copy(lyrics = enabled)
+                    } else message = "导入默认选项保存失败，请检查数据目录权限。"
+                }, "内嵌歌词")
+                ItemSwitcher(importDefaults.translation, { enabled ->
+                    if (settings.setImportDefault(LyricsImportOption.TRANSLATION, enabled)) {
+                        importDefaults = importDefaults.copy(translation = enabled)
+                    } else message = "导入默认选项保存失败，请检查数据目录权限。"
+                }, "导入翻译")
+                ItemSwitcher(importDefaults.romanization, { enabled ->
+                    if (settings.setImportDefault(LyricsImportOption.ROMANIZATION, enabled)) {
+                        importDefaults = importDefaults.copy(romanization = enabled)
+                    } else message = "导入默认选项保存失败，请检查数据目录权限。"
+                }, "导入音译")
+            }
+            Text(
+                "打开在线导入确认页时，按这里的设置预先勾选“内嵌歌词”“导入翻译”“导入音译”；更改立即保存。" +
+                    "在页面内当次手动调整不会写回设置。",
+                style = SaltTheme.textStyles.sub,
+                color = SaltTheme.colors.subText,
+            )
 
             SettingsGroup("歌词来源顺序") {
                 SourceOrderList(
